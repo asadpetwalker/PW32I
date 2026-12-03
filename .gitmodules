@@ -1,0 +1,3 @@
+[submodule "src/src/sram"]
+	path = src/src/sram
+	url = https://github.com/RTimothyEdwards/gf180mcu_ocd_ip_sram.git
