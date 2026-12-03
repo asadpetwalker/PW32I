@@ -1,6 +1,6 @@
 /*
- * Copyright (c) 2024 Asad Patwekar
- * SPDX-License-Identifier: Apache-2.0
+- Copyright (c) 2024 Asad Patwekar
+- SPDX-License-Identifier: Apache-2.0
  */
 
 `default_nettype none
@@ -24,9 +24,24 @@ module tt_um_pw32i (
 
     wire execute_mode = cs_n & en_run; // will only start executing if both write to memory and run mode
 
-    
+    wire               spi_mem_we;
+    wire [7:0]         spi_ram_dout;
+    wire [ADDRw - 1:0] spi_ram_addr;
 
+    assign uo_out  = 8'b0000_0000;
+    assign uio_out = 8'b0000_0000;
+    assign uio_oe  = 8'b0000_0000;
 
-
+    SPIHandler spiHandle (
+      .clk(clk),
+      .sck(sck),
+      .mosi(mosi),
+      .cs_n(cs_n),
+      .rst_n(rst_n),
+      .en_run(en_run),
+      .mem_we(spi_mem_we),
+      .ram_dout(spi_ram_dout),
+      .ram_addr(spi_ram_addr)
+    );
 
 endmodule
