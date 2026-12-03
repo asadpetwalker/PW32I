@@ -67,6 +67,9 @@ module SPIHandler(
             full_byte <= 1'b0;
             data_rst  <= 1'b0;
         end else begin
+            if (mem_we)
+                ram_addr <= ram_addr + { (ADDRw-1) {1'b0}, 1'b1 };
+
             mem_we <= 1'b0;
 
             if (csn_act && !exec_mode) begin
@@ -91,9 +94,6 @@ module SPIHandler(
             end else begin
                 bit_cnt <= 3'd0;
                 data_rst <= 1'b0;
-
-                if (mem_we)
-                    ram_addr <= ram_addr + { (ADDRw-1) {1'b0}, 1'b1 };
             end
         end
     end

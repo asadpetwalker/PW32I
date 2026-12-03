@@ -4,6 +4,7 @@
  */
 
 `default_nettype none
+`include "defines.vh"
 
 module tt_um_pw32i (
     input  wire [7:0] ui_in,    // Dedicated inputs
@@ -28,9 +29,18 @@ module tt_um_pw32i (
     wire [7:0]         spi_ram_dout;
     wire [ADDRw - 1:0] spi_ram_addr;
 
-    assign uo_out  = 8'b0000_0000;
-    assign uio_out = 8'b0000_0000;
-    assign uio_oe  = 8'b0000_0000;
+    // SRAM signals
+    reg               sram_cen;
+    reg               sram_gwen;
+    reg [7:0]         sram_wen;
+    reg [ADDRw - 1:0] sram_addr;
+    reg [7:0]         sram_d;
+
+    wire               core_mem_we   = 1'b0;
+    wire [7:0]         core_ram_din  = 8'h00;
+    wire [ADDRw - 1:0] core_ram_addr = {ADDRw{1'b0}};
+    wire [7:0]         sram_q;
+
 
     SPIHandler spiHandle (
       .clk(clk),
@@ -43,5 +53,58 @@ module tt_um_pw32i (
       .ram_dout(spi_ram_dout),
       .ram_addr(spi_ram_addr)
     );
+
+    gf180mcu_ocd_ip_sram__sram512x8m8wm1 sram_512b (
+      .CLK(clk),
+      .CEN(sram_cen),
+      .GWEN(sram_gwen),
+      .WEN(sram_wen),
+      .A(sram_addr[8:0]),
+      .D(sram_d),
+      .Q(sram_q)
+    );
+
+    // writes SPI bytes to SRAM, or hands SRAM to core in execute_mode
+    always @(posedge clk) begin
+        if (!rst_n) begin
+            sram_cen  <= 1'b1;
+            sram_gwen <= 1'b1;
+            sram_wen  <= 8'hFF;
+            sram_addr <= {ADDRw{1'b0}};
+            sram_d    <= 8'h00;
+        end else begin
+            // default: keep SRAM disabled between SPI bytes
+            sram_cen  <= 1'b1;
+            sram_gwen <= 1'b1;
+            sram_wen  <= 8'hFF;
+
+            if (spi_mem_we) begin
+                // write full byte from spiHandle to SRAM
+                sram_cen  <= 1'b0;
+                sram_gwen <= 1'b0;
+                sram_wen  <= 8'h00;
+                sram_addr <= spi_ram_addr;
+                sram_d    <= spi_ram_dout;
+            end else if (execute_mode) begin
+                // core owns SRAM in execute mode
+                sram_cen  <= 1'b0;
+                sram_gwen <= ~core_mem_we;
+                sram_wen  <= core_mem_we ? 8'h00 : 8'hFF;
+                sram_addr <= core_ram_addr;
+                sram_d    <= core_ram_din;
+            end
+        end
+    end
+
+    always @(posedge clk) begin
+      if (execute_mode) begin
+        
+      end
+    end
+
+    assign uo_out  = sram_q;
+    assign uio_out = 8'b0000_0000;
+    assign uio_oe  = 8'b0000_0000;
+
 
 endmodule
