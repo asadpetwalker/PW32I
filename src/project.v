@@ -117,7 +117,7 @@ module tt_um_pw32i (
       .Q(sram_q3)
     );
 
-    // RAM Reader
+    // RAM Write/Reader
     always @(*) begin
         sram_cen  = 4'b1111;
         sram_gwen = 4'b1111;
