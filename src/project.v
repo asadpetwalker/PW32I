@@ -34,14 +34,17 @@ module tt_um_pw32i (
     reg  [3:0] sram_gwen;
     reg  [7:0] sram_wen;
     reg  [7:0] sram_addr;
-    reg  [7:0] sram_d;
+    reg  [7:0] sram_d0, sram_d1, sram_d2, sram_d3;
 
-    wire [7:0]  core_ram_addr = 8'h00;
     wire [7:0]  sram_q0, sram_q1, sram_q2, sram_q3;
     wire [31:0] sram_q_word = {sram_q3, sram_q2, sram_q1, sram_q0};
 
+    // Registers
+    reg  [31:0] regs [0:31];
+    integer i;
+
     reg  [2:0]  state;
-    reg  [3:0]  sflags;
+    reg  [31:0] pc;
     reg  [31:0] instr;
 
     wire [6:0] opcode = instr[6:0];
@@ -50,6 +53,20 @@ module tt_um_pw32i (
     wire [4:0] rs1    = instr[19:15];
     wire [4:0] rs2    = instr[24:20];
     wire [6:0] funct7 = instr[31:25];
+
+    wire [31:0] rs1_dat = (rs1 == 5'd0) ? 32'h0 : regs[rs1];
+    wire [31:0] rs2_dat = (rs2 == 5'd0) ? 32'h0 : regs[rs2];
+    wire [3:0]  sflags  = {1'b0, (rs1_dat < rs2_dat), ($signed(rs1_dat) < $signed(rs2_dat)), (rs1_dat == rs2_dat)};
+
+    wire                  ctrl_reg_we;
+    wire [3:0]            ctrl_mem_we;
+    wire                  ctrl_mem_re;
+    wire                  ctrl_halt;
+    wire [(ADDRw - 1):0]  ctrl_mem_addr;
+    wire [4:0]            ctrl_reg_addr;
+    wire [31:0]           ctrl_reg_dat;
+    wire [31:0]           ctrl_mem_dat;
+    wire [31:0]           ctrl_next_pc;
 
 
     SPIHandler spiHandle (
@@ -69,12 +86,26 @@ module tt_um_pw32i (
       .rst_n(rst_n),
       .sflags(sflags),
       .state(state),
+      .instr(instr),
       .opcode(opcode),
       .rd(rd),
       .funct3(funct3),
       .rs1(rs1),
       .rs2(rs2),
-      .funct7(funct7)
+      .funct7(funct7),
+      .rs1_dat(rs1_dat),
+      .rs2_dat(rs2_dat),
+      .pc(pc),
+      .mem_dat_in(sram_q_word),
+      .reg_we(ctrl_reg_we),
+      .mem_we(ctrl_mem_we),
+      .mem_re(ctrl_mem_re),
+      .halt(ctrl_halt),
+      .mem_addr(ctrl_mem_addr),
+      .reg_addr(ctrl_reg_addr),
+      .reg_dat(ctrl_reg_dat),
+      .mem_dat(ctrl_mem_dat),
+      .next_pc(ctrl_next_pc)
     );
 
     gf180mcu_ocd_ip_sram__sram256x8m8wm1 sram_b0 (
@@ -83,7 +114,7 @@ module tt_um_pw32i (
       .GWEN(sram_gwen[0]),
       .WEN(sram_wen),
       .A(sram_addr),
-      .D(sram_d),
+      .D(sram_d0),
       .Q(sram_q0)
     );
 
@@ -93,7 +124,7 @@ module tt_um_pw32i (
       .GWEN(sram_gwen[1]),
       .WEN(sram_wen),
       .A(sram_addr),
-      .D(sram_d),
+      .D(sram_d1),
       .Q(sram_q1)
     );
 
@@ -103,7 +134,7 @@ module tt_um_pw32i (
       .GWEN(sram_gwen[2]),
       .WEN(sram_wen),
       .A(sram_addr),
-      .D(sram_d),
+      .D(sram_d2),
       .Q(sram_q2)
     );
 
@@ -113,7 +144,7 @@ module tt_um_pw32i (
       .GWEN(sram_gwen[3]),
       .WEN(sram_wen),
       .A(sram_addr),
-      .D(sram_d),
+      .D(sram_d3),
       .Q(sram_q3)
     );
 
@@ -123,12 +154,18 @@ module tt_um_pw32i (
         sram_gwen = 4'b1111;
         sram_wen  = 8'hFF;
         sram_addr = 8'h00;
-        sram_d    = 8'h00;
+        sram_d0   = 8'h00;
+        sram_d1   = 8'h00;
+        sram_d2   = 8'h00;
+        sram_d3   = 8'h00;
 
         if (spi_mem_we) begin
             sram_wen  = 8'h00;
             sram_addr = spi_ram_addr[ADDRw - 1:2];
-            sram_d    = spi_ram_dout;
+            sram_d0   = spi_ram_dout;
+            sram_d1   = spi_ram_dout;
+            sram_d2   = spi_ram_dout;
+            sram_d3   = spi_ram_dout;
 
             case (spi_ram_addr[1:0])
                 2'b00: begin sram_cen = 4'b1110; sram_gwen = 4'b1110; end
@@ -138,9 +175,22 @@ module tt_um_pw32i (
             endcase
         end else if (execute_mode) begin
             if (state == FETCH) begin
-                sram_cen  = 4'0;
+                sram_cen  = 4'h0;
                 sram_gwen = 4'hF;
-                sram_addr = core_ram_addr;
+                sram_addr = pc[ADDRw - 1:2];
+            end else if (state == EXECUTE && ctrl_mem_re) begin
+                sram_cen  = 4'h0;
+                sram_gwen = 4'hF;
+                sram_addr = ctrl_mem_addr[ADDRw - 1:2];
+            end else if (state == EXECUTE && |ctrl_mem_we) begin
+                sram_cen  = ~ctrl_mem_we;
+                sram_gwen = ~ctrl_mem_we;
+                sram_wen  = 8'h00;
+                sram_addr = ctrl_mem_addr[ADDRw - 1:2];
+                sram_d0   = ctrl_mem_dat[7:0];
+                sram_d1   = ctrl_mem_dat[15:8];
+                sram_d2   = ctrl_mem_dat[23:16];
+                sram_d3   = ctrl_mem_dat[31:24];
             end
         end
     end
@@ -148,11 +198,14 @@ module tt_um_pw32i (
     // Controller Block
     always @(posedge clk) begin
         if (!rst_n) begin
-            state  <= FETCH;
-            sflags <= 4'h0;
-            instr  <= 32'h0;
+            state <= FETCH;
+            pc    <= 32'h0;
+            instr <= 32'h0;
+            for (i = 0; i < 32; i = i + 1)
+                regs[i] <= 32'h0;
         end else if (!execute_mode) begin
-            state  <= FETCH;
+            state <= FETCH;
+            pc    <= 32'h0;
         end else if (!spi_mem_we) begin
             case (state)
                 FETCH: begin
@@ -165,7 +218,23 @@ module tt_um_pw32i (
                 end
 
                 EXECUTE: begin
-                    state <= HALT;
+                    if (ctrl_halt) begin
+                        state <= HALT;
+                    end else if (ctrl_mem_re) begin
+                        state <= WRITEBACK;
+                    end else begin
+                        if (ctrl_reg_we && (ctrl_reg_addr != 5'd0))
+                            regs[ctrl_reg_addr] <= ctrl_reg_dat;
+                        pc    <= ctrl_next_pc;
+                        state <= FETCH;
+                    end
+                end
+
+                WRITEBACK: begin
+                    if (ctrl_reg_we && (ctrl_reg_addr != 5'd0))
+                        regs[ctrl_reg_addr] <= ctrl_reg_dat;
+                    pc    <= ctrl_next_pc;
+                    state <= FETCH;
                 end
 
                 HALT: begin
@@ -180,7 +249,7 @@ module tt_um_pw32i (
     end
 
     assign uo_out  = sram_q0;
-    assign uio_out = 8'b0000_0000;
-    assign uio_oe  = 8'b0000_0000;
+    assign uio_out = 8'b00000000;
+    assign uio_oe  = 8'b00000000;
 
 endmodule
