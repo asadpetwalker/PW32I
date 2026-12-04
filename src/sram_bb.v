@@ -42,7 +42,7 @@
  */
 
 (* blackbox *)
-module gf180mcu_ocd_ip_sram__sram512x8m8wm1 (
+module gf180mcu_ocd_ip_sram__sram256x8m8wm1 (
   input           CLK,
   input           CEN,    //Chip Enable Negative
   input           GWEN,   //Global Write Enable Negative

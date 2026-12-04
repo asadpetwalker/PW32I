@@ -30,16 +30,26 @@ module tt_um_pw32i (
     wire [ADDRw - 1:0] spi_ram_addr;
 
     // SRAM signals
-    reg               sram_cen;
-    reg               sram_gwen;
-    reg [7:0]         sram_wen;
-    reg [ADDRw - 1:0] sram_addr;
-    reg [7:0]         sram_d;
+    reg  [3:0] sram_cen;
+    reg  [3:0] sram_gwen;
+    reg  [7:0] sram_wen;
+    reg  [7:0] sram_addr;
+    reg  [7:0] sram_d;
 
-    wire               core_mem_we   = 1'b0;
-    wire [7:0]         core_ram_din  = 8'h00;
-    wire [ADDRw - 1:0] core_ram_addr = {ADDRw{1'b0}};
-    wire [7:0]         sram_q;
+    wire [7:0]  core_ram_addr = 8'h00;
+    wire [7:0]  sram_q0, sram_q1, sram_q2, sram_q3;
+    wire [31:0] sram_q_word = {sram_q3, sram_q2, sram_q1, sram_q0};
+
+    reg  [2:0]  state;
+    reg  [3:0]  sflags;
+    reg  [31:0] instr;
+
+    wire [6:0] opcode = instr[6:0];
+    wire [4:0] rd     = instr[11:7];
+    wire [2:0] funct3 = instr[14:12];
+    wire [4:0] rs1    = instr[19:15];
+    wire [4:0] rs2    = instr[24:20];
+    wire [6:0] funct7 = instr[31:25];
 
 
     SPIHandler spiHandle (
@@ -54,57 +64,123 @@ module tt_um_pw32i (
       .ram_addr(spi_ram_addr)
     );
 
-    gf180mcu_ocd_ip_sram__sram512x8m8wm1 sram_512b (
-      .CLK(clk),
-      .CEN(sram_cen),
-      .GWEN(sram_gwen),
-      .WEN(sram_wen),
-      .A(sram_addr[8:0]),
-      .D(sram_d),
-      .Q(sram_q)
+    Controller ctrl (
+      .clk(clk),
+      .rst_n(rst_n),
+      .sflags(sflags),
+      .state(state),
+      .opcode(opcode),
+      .rd(rd),
+      .funct3(funct3),
+      .rs1(rs1),
+      .rs2(rs2),
+      .funct7(funct7)
     );
 
-    // writes SPI bytes to SRAM, or hands SRAM to core in execute_mode
-    always @(posedge clk) begin
-        if (!rst_n) begin
-            sram_cen  <= 1'b1;
-            sram_gwen <= 1'b1;
-            sram_wen  <= 8'hFF;
-            sram_addr <= {ADDRw{1'b0}};
-            sram_d    <= 8'h00;
-        end else begin
-            // default: keep SRAM disabled between SPI bytes
-            sram_cen  <= 1'b1;
-            sram_gwen <= 1'b1;
-            sram_wen  <= 8'hFF;
+    gf180mcu_ocd_ip_sram__sram256x8m8wm1 sram_b0 (
+      .CLK(clk),
+      .CEN(sram_cen[0]),
+      .GWEN(sram_gwen[0]),
+      .WEN(sram_wen),
+      .A(sram_addr),
+      .D(sram_d),
+      .Q(sram_q0)
+    );
 
-            if (spi_mem_we) begin
-                // write full byte from spiHandle to SRAM
-                sram_cen  <= 1'b0;
-                sram_gwen <= 1'b0;
-                sram_wen  <= 8'h00;
-                sram_addr <= spi_ram_addr;
-                sram_d    <= spi_ram_dout;
-            end else if (execute_mode) begin
-                // core owns SRAM in execute mode
-                sram_cen  <= 1'b0;
-                sram_gwen <= ~core_mem_we;
-                sram_wen  <= core_mem_we ? 8'h00 : 8'hFF;
-                sram_addr <= core_ram_addr;
-                sram_d    <= core_ram_din;
+    gf180mcu_ocd_ip_sram__sram256x8m8wm1 sram_b1 (
+      .CLK(clk),
+      .CEN(sram_cen[1]),
+      .GWEN(sram_gwen[1]),
+      .WEN(sram_wen),
+      .A(sram_addr),
+      .D(sram_d),
+      .Q(sram_q1)
+    );
+
+    gf180mcu_ocd_ip_sram__sram256x8m8wm1 sram_b2 (
+      .CLK(clk),
+      .CEN(sram_cen[2]),
+      .GWEN(sram_gwen[2]),
+      .WEN(sram_wen),
+      .A(sram_addr),
+      .D(sram_d),
+      .Q(sram_q2)
+    );
+
+    gf180mcu_ocd_ip_sram__sram256x8m8wm1 sram_b3 (
+      .CLK(clk),
+      .CEN(sram_cen[3]),
+      .GWEN(sram_gwen[3]),
+      .WEN(sram_wen),
+      .A(sram_addr),
+      .D(sram_d),
+      .Q(sram_q3)
+    );
+
+    // RAM Reader
+    always @(*) begin
+        sram_cen  = 4'b1111;
+        sram_gwen = 4'b1111;
+        sram_wen  = 8'hFF;
+        sram_addr = 8'h00;
+        sram_d    = 8'h00;
+
+        if (spi_mem_we) begin
+            sram_wen  = 8'h00;
+            sram_addr = spi_ram_addr[ADDRw - 1:2];
+            sram_d    = spi_ram_dout;
+
+            case (spi_ram_addr[1:0])
+                2'b00: begin sram_cen = 4'b1110; sram_gwen = 4'b1110; end
+                2'b01: begin sram_cen = 4'b1101; sram_gwen = 4'b1101; end
+                2'b10: begin sram_cen = 4'b1011; sram_gwen = 4'b1011; end
+                2'b11: begin sram_cen = 4'b0111; sram_gwen = 4'b0111; end
+            endcase
+        end else if (execute_mode) begin
+            if (state == FETCH) begin
+                sram_cen  = 4'0;
+                sram_gwen = 4'hF;
+                sram_addr = core_ram_addr;
             end
         end
     end
 
+    // Controller Block
     always @(posedge clk) begin
-      if (execute_mode) begin
-        
-      end
+        if (!rst_n) begin
+            state  <= FETCH;
+            sflags <= 4'h0;
+            instr  <= 32'h0;
+        end else if (!execute_mode) begin
+            state  <= FETCH;
+        end else if (!spi_mem_we) begin
+            case (state)
+                FETCH: begin
+                    state <= DECODE;
+                end
+
+                DECODE: begin
+                    instr <= sram_q_word;
+                    state <= EXECUTE;
+                end
+
+                EXECUTE: begin
+                    state <= HALT;
+                end
+
+                HALT: begin
+                    state <= HALT;
+                end
+
+                default: begin
+                    state <= HALT;
+                end
+            endcase
+        end
     end
 
-    assign uo_out  = sram_q;
+    assign uo_out  = sram_q0;
     assign uio_out = 8'b0000_0000;
     assign uio_oe  = 8'b0000_0000;
-
 
 endmodule
