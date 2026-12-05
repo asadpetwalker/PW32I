@@ -161,17 +161,14 @@ module tt_um_pw32i (
                 2'b10: begin sram_cen = 4'b1011; sram_gwen = 4'b1011; end
                 2'b11: begin sram_cen = 4'b0111; sram_gwen = 4'b0111; end
             endcase
-        end else if (execute_mode) begin
-            if (state == FETCH) begin
-                sram_cen  = 4'h0;
-                sram_gwen = 4'hF;
-                sram_addr = pc[ADDRw - 1:2];
-            end else if (state == EXECUTE && ctrl_mem_re) begin
-                sram_cen  = 4'h0;
-                sram_gwen = 4'hF;
+        end else if (execute_mode && state != HALT) begin
+            sram_cen  = 4'h0;
+            sram_gwen = 4'hF;
+            sram_addr = pc[ADDRw - 1:2];
+
+            if (state == EXECUTE && ctrl_mem_re) begin
                 sram_addr = ctrl_mem_addr[ADDRw - 1:2];
             end else if (state == EXECUTE && |ctrl_mem_we) begin
-                sram_cen  = ~ctrl_mem_we;
                 sram_gwen = ~ctrl_mem_we;
                 sram_wen  = 8'h00;
                 sram_addr = ctrl_mem_addr[ADDRw - 1:2];
