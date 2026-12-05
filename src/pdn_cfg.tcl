@@ -34,4 +34,8 @@ define_pdn_grid \
 
 add_pdn_connect \
     -grid macro_grid \
-    -layers "Metal2 Metal3 Metal4"
+    -layers "Metal2 Metal3"
+
+add_pdn_connect \
+    -grid macro_grid \
+    -layers "Metal3 Metal4"
