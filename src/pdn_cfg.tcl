@@ -5,37 +5,35 @@ define_pdn_grid \
     -name stdcell_grid \
     -starts_with POWER \
     -voltage_domain CORE \
-    -pins Metal4
+    -pins $::env(FP_PDN_VERTICAL_LAYER)
 
 add_pdn_stripe \
     -grid stdcell_grid \
-    -layer Metal4 \
-    -width 1.6 \
-    -pitch 38.87 \
-    -offset 2.0 \
+    -layer $::env(FP_PDN_VERTICAL_LAYER) \
+    -width $::env(FP_PDN_VWIDTH) \
+    -pitch $::env(FP_PDN_VPITCH) \
+    -offset $::env(FP_PDN_VOFFSET) \
     -starts_with POWER
 
-add_pdn_stripe \
-    -grid stdcell_grid \
-    -layer Metal1 \
-    -width 0.9 \
-    -followpins
+if { $::env(FP_PDN_ENABLE_RAILS) == 1 } {
+    add_pdn_stripe \
+        -grid stdcell_grid \
+        -layer $::env(FP_PDN_RAIL_LAYER) \
+        -width $::env(FP_PDN_RAIL_WIDTH) \
+        -followpins
 
-add_pdn_connect \
-    -grid stdcell_grid \
-    -layers "Metal1 Metal4"
+    add_pdn_connect \
+        -grid stdcell_grid \
+        -layers "$::env(FP_PDN_RAIL_LAYER) $::env(FP_PDN_VERTICAL_LAYER)"
+}
 
 define_pdn_grid \
     -macro \
     -default \
     -name macro_grid \
     -starts_with POWER \
-    -halo "2.0 10.0"
+    -halo "$::env(FP_PDN_HORIZONTAL_HALO) $::env(FP_PDN_VERTICAL_HALO)"
 
 add_pdn_connect \
     -grid macro_grid \
-    -layers "Metal2 Metal3"
-
-add_pdn_connect \
-    -grid macro_grid \
-    -layers "Metal3 Metal4"
+    -layers "Metal3 $::env(FP_PDN_VERTICAL_LAYER)"
