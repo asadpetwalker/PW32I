@@ -38,7 +38,7 @@ module tt_um_pw32i (
     wire [7:0]  sram_q0, sram_q1, sram_q2, sram_q3;
     wire [31:0] sram_q_word = {sram_q3, sram_q2, sram_q1, sram_q0};
 
-    // Registers
+    // Registers (4 banks of 8 x 32 bits = 32 registers)
     reg  [31:0] regs_b0 [0:7];
     reg  [31:0] regs_b1 [0:7];
     reg  [31:0] regs_b2 [0:7];
@@ -78,6 +78,7 @@ module tt_um_pw32i (
 
     wire wb_commit = (state == WRITEBACK && !wb_mem_re) || (state == LOAD_WB);
 
+    wire _unused = &{ena, uio_in, ui_in[7:4], 1'b0};
 
     SPIHandler spiHandle (
       .clk(clk),
@@ -228,10 +229,10 @@ module tt_um_pw32i (
         end
     end
 
-    // Register Banks
+    // Register Banks (Native Async Reset mapped directly to dffrnq)
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            for (i0 = 1; i0 < 8; i0 = i0 + 1)
+            for (i0 = 0; i0 < 8; i0 = i0 + 1)
                 regs_b0[i0] <= 32'h0;
         end else if (wb_commit && wb_bank_we[0] && (wb_rd != 3'd0)) begin
             regs_b0[wb_rd] <= wb_reg_dat;
