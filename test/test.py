@@ -357,8 +357,20 @@ async def spi_write_program(dut, data):
 async def spi_exec(dut, cycles=80):
     _drive_spi(dut, cs_n=1, sck=0, mosi=0, en_run=1)
     seen = []
-    for _ in range(cycles):
+    for cyc in range(cycles):
         await ClockCycles(dut.clk, 1)
+        if cyc < 12:
+            try:
+                dut._log.info(
+                    f"cyc={cyc} state={dut.user_project.state.value} "
+                    f"pc={dut.user_project.pc.value} "
+                    f"instr={dut.user_project.instr.value} "
+                    f"halt={dut.user_project.ctrl_halt.value} "
+                    f"next_pc={dut.user_project.ctrl_next_pc.value} "
+                    f"q={dut.user_project.sram_q_word.value}"
+                )
+            except AttributeError:
+                pass
         try:
             seen.append(int(dut.uo_out.value))
         except ValueError:
