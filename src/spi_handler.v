@@ -68,7 +68,8 @@ module SPIHandler(
             data_rst  <= 1'b0;
         end else begin
             if (mem_we)
-                ram_addr <= ram_addr + { (ADDRw-1) {1'b0}, 1'b1 };
+                ram_addr <= ram_addr + { {(ADDRw-1){1'b0}}, 1'b1 };
+
 
             mem_we <= 1'b0;
 
