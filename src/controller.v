@@ -32,14 +32,20 @@ module Controller (
     wire [11:0] funct12 = instr[31:20];
     wire [4:0]  shamt   = (opcode == OP_IMM_OP) ? instr[24:20] : rs2_dat[4:0];
 
-    wire [31:0] rs1_plus_imm = rs1_dat + ((opcode == STORE_OP) ? imm_s : imm_i);
-    wire [31:0] pc_plus_imm  = pc + ((opcode == AUIPC) ? imm_u : ((opcode == JAL) ? imm_j : imm_b));
-    wire [31:0] pc_plus_4    = pc + 32'd4;
+    wire        is_sub  = (opcode == OP_REG_OP) && (funct3 == SUB_F3) && (funct7 == SUB_F7);
+    wire [31:0] alu_b   = (opcode == STORE_OP) ? imm_s : ((opcode == OP_REG_OP) ? (is_sub ? ~rs2_dat : rs2_dat) : imm_i);
+    wire [31:0] alu_sum = rs1_dat + alu_b + {31'h0, is_sub};
+
+    wire [31:0] pc_plus_imm = pc + ((opcode == AUIPC) ? imm_u : ((opcode == JAL) ? imm_j : imm_b));
+    wire [31:0] pc_plus_4   = pc + 32'd4;
 
     wire [31:0] cmp_b   = (opcode == OP_IMM_OP) ? imm_i : rs2_dat;
     wire        cmp_eq  = (rs1_dat == cmp_b);
     wire        cmp_lt  = ($signed(rs1_dat) < $signed(cmp_b));
     wire        cmp_ltu = (rs1_dat < cmp_b);
+
+    wire [31:0] shift_l = rs1_dat << shamt;
+    wire [32:0] shift_r = $signed({funct7[5] & rs1_dat[31], rs1_dat}) >>> shamt;
 
     reg [7:0]  load_byte;
     reg [15:0] load_half;
@@ -77,7 +83,7 @@ module Controller (
                 if (funct3 == JALR_F3) begin
                     reg_we  = 1'b1;
                     reg_dat = pc_plus_4;
-                    next_pc = rs1_plus_imm & ~32'd1;
+                    next_pc = alu_sum & ~32'd1;
                 end else begin
                     halt = 1'b1;
                 end
@@ -97,17 +103,17 @@ module Controller (
 
             LOAD_OP: begin
                 mem_re   = (state == EXECUTE);
-                mem_addr = rs1_plus_imm[(ADDRw - 1):2];
+                mem_addr = alu_sum[(ADDRw - 1):2];
                 reg_we   = (state == WRITEBACK);
 
-                case (rs1_plus_imm[1:0])
+                case (alu_sum[1:0])
                     2'b00: load_byte = mem_dat_in[7:0];
                     2'b01: load_byte = mem_dat_in[15:8];
                     2'b10: load_byte = mem_dat_in[23:16];
                     2'b11: load_byte = mem_dat_in[31:24];
                 endcase
 
-                load_half = rs1_plus_imm[1] ? mem_dat_in[31:16] : mem_dat_in[15:0];
+                load_half = alu_sum[1] ? mem_dat_in[31:16] : mem_dat_in[15:0];
 
                 case (funct3)
                     LB_F3:  reg_dat = {{24{load_byte[7]}}, load_byte};
@@ -124,11 +130,11 @@ module Controller (
             end
 
             STORE_OP: begin
-                mem_addr = rs1_plus_imm[(ADDRw - 1):2];
+                mem_addr = alu_sum[(ADDRw - 1):2];
 
                 case (funct3)
-                    SB_F3:   mem_we = 4'b0001 << rs1_plus_imm[1:0];
-                    SH_F3:   mem_we = rs1_plus_imm[1] ? 4'b1100 : 4'b0011;
+                    SB_F3:   mem_we = 4'b0001 << alu_sum[1:0];
+                    SH_F3:   mem_we = alu_sum[1] ? 4'b1100 : 4'b0011;
                     SW_F3:   mem_we = 4'b1111;
                     default: halt   = 1'b1;
                 endcase
@@ -138,7 +144,7 @@ module Controller (
                 reg_we = 1'b1;
 
                 case (funct3)
-                    ADDI_F3:  reg_dat = rs1_plus_imm;
+                    ADDI_F3:  reg_dat = alu_sum;
                     SLTI_F3:  reg_dat = {31'h0, cmp_lt};
                     SLTIU_F3: reg_dat = {31'h0, cmp_ltu};
                     XORI_F3:  reg_dat = rs1_dat ^ imm_i;
@@ -146,17 +152,15 @@ module Controller (
                     ANDI_F3:  reg_dat = rs1_dat & imm_i;
                     SLLI_F3: begin
                         if (funct7 == SLLI_F7) begin
-                            reg_dat = rs1_dat << shamt;
+                            reg_dat = shift_l;
                         end else begin
                             reg_we = 1'b0;
                             halt   = 1'b1;
                         end
                     end
                     SRLI_F3: begin
-                        if (funct7 == SRLI_F7) begin
-                            reg_dat = rs1_dat >> shamt;
-                        end else if (funct7 == SRAI_F7) begin
-                            reg_dat = $signed(rs1_dat) >>> shamt;
+                        if (funct7 == SRLI_F7 || funct7 == SRAI_F7) begin
+                            reg_dat = shift_r[31:0];
                         end else begin
                             reg_we = 1'b0;
                             halt   = 1'b1;
@@ -174,10 +178,8 @@ module Controller (
 
                 case (funct3)
                     ADD_F3: begin
-                        if (funct7 == ADD_F7) begin
-                            reg_dat = rs1_dat + rs2_dat;
-                        end else if (funct7 == SUB_F7) begin
-                            reg_dat = rs1_dat - rs2_dat;
+                        if (funct7 == ADD_F7 || funct7 == SUB_F7) begin
+                            reg_dat = alu_sum;
                         end else begin
                             reg_we = 1'b0;
                             halt   = 1'b1;
@@ -185,7 +187,7 @@ module Controller (
                     end
                     SLL_F3: begin
                         if (funct7 == SLL_F7) begin
-                            reg_dat = rs1_dat << shamt;
+                            reg_dat = shift_l;
                         end else begin
                             reg_we = 1'b0;
                             halt   = 1'b1;
@@ -216,10 +218,8 @@ module Controller (
                         end
                     end
                     SRL_F3: begin
-                        if (funct7 == SRL_F7) begin
-                            reg_dat = rs1_dat >> shamt;
-                        end else if (funct7 == SRA_F7) begin
-                            reg_dat = $signed(rs1_dat) >>> shamt;
+                        if (funct7 == SRL_F7 || funct7 == SRA_F7) begin
+                            reg_dat = shift_r[31:0];
                         end else begin
                             reg_we = 1'b0;
                             halt   = 1'b1;
