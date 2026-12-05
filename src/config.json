@@ -8,6 +8,7 @@
   ],
   "CLOCK_PORT": "clk",
   "CLOCK_PERIOD": 50,
+  "PDN_CFG": "dir::pdn_cfg.tcl",
 
   "PDN_MACRO_CONNECTIONS": [
     "sram_b0 VPWR VGND VDD VSS",
