@@ -46,12 +46,8 @@ module tt_um_pw32i (
     reg  [2:0]  state;
     reg  [31:0] pc;
     reg  [31:0] instr;
-
-    wire [4:0] rs1 = instr[19:15];
-    wire [4:0] rs2 = instr[24:20];
-
-    wire [31:0] rs1_dat = (rs1 == 5'd0) ? 32'h0 : regs[rs1];
-    wire [31:0] rs2_dat = (rs2 == 5'd0) ? 32'h0 : regs[rs2];
+    reg  [31:0] rs1_dat;
+    reg  [31:0] rs2_dat;
 
     wire                  ctrl_reg_we;
     wire [3:0]            ctrl_mem_we;
@@ -183,9 +179,11 @@ module tt_um_pw32i (
     // Controller Block
     always @(posedge clk) begin
         if (!rst_n) begin
-            state <= FETCH;
-            pc    <= 32'h0;
-            instr <= 32'h0;
+            state   <= FETCH;
+            pc      <= 32'h0;
+            instr   <= 32'h0;
+            rs1_dat <= 32'h0;
+            rs2_dat <= 32'h0;
             for (i = 0; i < 32; i = i + 1)
                 regs[i] <= 32'h0;
         end else if (!execute_mode) begin
@@ -198,8 +196,10 @@ module tt_um_pw32i (
                 end
 
                 DECODE: begin
-                    instr <= sram_q_word;
-                    state <= EXECUTE;
+                    instr   <= sram_q_word;
+                    rs1_dat <= (sram_q_word[19:15] == 5'd0) ? 32'h0 : regs[sram_q_word[19:15]];
+                    rs2_dat <= (sram_q_word[24:20] == 5'd0) ? 32'h0 : regs[sram_q_word[24:20]];
+                    state   <= EXECUTE;
                 end
 
                 EXECUTE: begin
