@@ -2,9 +2,6 @@
 `include "defines.vh"
 
 module Controller (
-    input wire clk,
-    input wire rst_n,
-
     input wire [2:0] state,
 
     input wire [31:0] instr,
@@ -17,15 +14,12 @@ module Controller (
     output reg  [3:0]           mem_we,
     output reg                  mem_re,
     output reg                  halt,
-    output reg  [(ADDRw - 1):0] mem_addr,
-    output reg  [4:0]           reg_addr,
+    output reg  [(ADDRw - 3):0] mem_addr,
     output reg  [31:0]          reg_dat,
-    output reg  [31:0]          mem_dat,
     output reg  [31:0]          next_pc
 );
 
     wire [6:0] opcode = instr[6:0];
-    wire [4:0] rd     = instr[11:7];
     wire [2:0] funct3 = instr[14:12];
     wire [6:0] funct7 = instr[31:25];
 
@@ -55,10 +49,8 @@ module Controller (
         mem_we   = 4'h0;
         mem_re   = 1'b0;
         halt     = 1'b0;
-        mem_addr = {ADDRw{1'b0}};
-        reg_addr = rd;
+        mem_addr = {(ADDRw - 2){1'b0}};
         reg_dat  = 32'h0;
-        mem_dat  = 32'h0;
         next_pc  = pc_plus_4;
 
         load_byte = 8'h0;
@@ -105,7 +97,7 @@ module Controller (
 
             LOAD_OP: begin
                 mem_re   = (state == EXECUTE);
-                mem_addr = rs1_plus_imm[(ADDRw - 1):0];
+                mem_addr = rs1_plus_imm[(ADDRw - 1):2];
                 reg_we   = (state == WRITEBACK);
 
                 case (rs1_plus_imm[1:0])
@@ -132,22 +124,13 @@ module Controller (
             end
 
             STORE_OP: begin
-                mem_addr = rs1_plus_imm[(ADDRw - 1):0];
+                mem_addr = rs1_plus_imm[(ADDRw - 1):2];
 
                 case (funct3)
-                    SB_F3: begin
-                        mem_we  = 4'b0001 << rs1_plus_imm[1:0];
-                        mem_dat = {4{rs2_dat[7:0]}};
-                    end
-                    SH_F3: begin
-                        mem_we  = rs1_plus_imm[1] ? 4'b1100 : 4'b0011;
-                        mem_dat = {2{rs2_dat[15:0]}};
-                    end
-                    SW_F3: begin
-                        mem_we  = 4'b1111;
-                        mem_dat = rs2_dat;
-                    end
-                    default: halt = 1'b1;
+                    SB_F3:   mem_we = 4'b0001 << rs1_plus_imm[1:0];
+                    SH_F3:   mem_we = rs1_plus_imm[1] ? 4'b1100 : 4'b0011;
+                    SW_F3:   mem_we = 4'b1111;
+                    default: halt   = 1'b1;
                 endcase
             end
 

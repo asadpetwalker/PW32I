@@ -32,7 +32,6 @@ module tt_um_pw32i (
     // SRAM signals
     reg  [3:0] sram_cen;
     reg  [3:0] sram_gwen;
-    reg  [7:0] sram_wen;
     reg  [7:0] sram_addr;
     reg  [7:0] sram_d0, sram_d1, sram_d2, sram_d3;
 
@@ -53,10 +52,8 @@ module tt_um_pw32i (
     wire [3:0]            ctrl_mem_we;
     wire                  ctrl_mem_re;
     wire                  ctrl_halt;
-    wire [(ADDRw - 1):0]  ctrl_mem_addr;
-    wire [4:0]            ctrl_reg_addr;
+    wire [(ADDRw - 3):0]  ctrl_mem_addr;
     wire [31:0]           ctrl_reg_dat;
-    wire [31:0]           ctrl_mem_dat;
     wire [31:0]           ctrl_next_pc;
 
 
@@ -73,8 +70,6 @@ module tt_um_pw32i (
     );
 
     Controller ctrl (
-      .clk(clk),
-      .rst_n(rst_n),
       .state(state),
       .instr(instr),
       .rs1_dat(rs1_dat),
@@ -86,9 +81,7 @@ module tt_um_pw32i (
       .mem_re(ctrl_mem_re),
       .halt(ctrl_halt),
       .mem_addr(ctrl_mem_addr),
-      .reg_addr(ctrl_reg_addr),
       .reg_dat(ctrl_reg_dat),
-      .mem_dat(ctrl_mem_dat),
       .next_pc(ctrl_next_pc)
     );
 
@@ -96,7 +89,7 @@ module tt_um_pw32i (
       .CLK(clk),
       .CEN(sram_cen[0]),
       .GWEN(sram_gwen[0]),
-      .WEN(sram_wen),
+      .WEN(8'h00),
       .A(sram_addr),
       .D(sram_d0),
       .Q(sram_q0)
@@ -106,7 +99,7 @@ module tt_um_pw32i (
       .CLK(clk),
       .CEN(sram_cen[1]),
       .GWEN(sram_gwen[1]),
-      .WEN(sram_wen),
+      .WEN(8'h00),
       .A(sram_addr),
       .D(sram_d1),
       .Q(sram_q1)
@@ -116,7 +109,7 @@ module tt_um_pw32i (
       .CLK(clk),
       .CEN(sram_cen[2]),
       .GWEN(sram_gwen[2]),
-      .WEN(sram_wen),
+      .WEN(8'h00),
       .A(sram_addr),
       .D(sram_d2),
       .Q(sram_q2)
@@ -126,7 +119,7 @@ module tt_um_pw32i (
       .CLK(clk),
       .CEN(sram_cen[3]),
       .GWEN(sram_gwen[3]),
-      .WEN(sram_wen),
+      .WEN(8'h00),
       .A(sram_addr),
       .D(sram_d3),
       .Q(sram_q3)
@@ -134,9 +127,8 @@ module tt_um_pw32i (
 
     // RAM Write/Reader
     always @(*) begin
-        sram_cen  = 4'b1111;
-        sram_gwen = 4'b1111;
-        sram_wen  = 8'hFF;
+        sram_cen  = 4'hF;
+        sram_gwen = 4'hF;
         sram_addr = 8'h00;
         sram_d0   = 8'h00;
         sram_d1   = 8'h00;
@@ -144,7 +136,6 @@ module tt_um_pw32i (
         sram_d3   = 8'h00;
 
         if (spi_mem_we) begin
-            sram_wen  = 8'h00;
             sram_addr = spi_ram_addr[ADDRw - 1:2];
             sram_d0   = spi_ram_dout;
             sram_d1   = spi_ram_dout;
@@ -163,15 +154,14 @@ module tt_um_pw32i (
             sram_addr = pc[ADDRw - 1:2];
 
             if (state == EXECUTE && ctrl_mem_re) begin
-                sram_addr = ctrl_mem_addr[ADDRw - 1:2];
+                sram_addr = ctrl_mem_addr;
             end else if (state == EXECUTE && |ctrl_mem_we) begin
                 sram_gwen = ~ctrl_mem_we;
-                sram_wen  = 8'h00;
-                sram_addr = ctrl_mem_addr[ADDRw - 1:2];
-                sram_d0   = ctrl_mem_dat[7:0];
-                sram_d1   = ctrl_mem_dat[15:8];
-                sram_d2   = ctrl_mem_dat[23:16];
-                sram_d3   = ctrl_mem_dat[31:24];
+                sram_addr = ctrl_mem_addr;
+                sram_d0   = rs2_dat[7:0];
+                sram_d1   = (ctrl_mem_we == 4'b0010) ? rs2_dat[7:0] : rs2_dat[15:8];
+                sram_d2   = (ctrl_mem_we == 4'b1111) ? rs2_dat[23:16] : rs2_dat[7:0];
+                sram_d3   = (ctrl_mem_we == 4'b1111) ? rs2_dat[31:24] : ((ctrl_mem_we == 4'b1100) ? rs2_dat[15:8] : rs2_dat[7:0]);
             end
         end
     end
@@ -208,16 +198,16 @@ module tt_um_pw32i (
                     end else if (ctrl_mem_re) begin
                         state <= WRITEBACK;
                     end else begin
-                        if (ctrl_reg_we && (ctrl_reg_addr != 5'd0))
-                            regs[ctrl_reg_addr] <= ctrl_reg_dat;
+                        if (ctrl_reg_we && (instr[11:7] != 5'd0))
+                            regs[instr[11:7]] <= ctrl_reg_dat;
                         pc    <= ctrl_next_pc;
                         state <= FETCH;
                     end
                 end
 
                 WRITEBACK: begin
-                    if (ctrl_reg_we && (ctrl_reg_addr != 5'd0))
-                        regs[ctrl_reg_addr] <= ctrl_reg_dat;
+                    if (ctrl_reg_we && (instr[11:7] != 5'd0))
+                        regs[instr[11:7]] <= ctrl_reg_dat;
                     pc    <= ctrl_next_pc;
                     state <= FETCH;
                 end
