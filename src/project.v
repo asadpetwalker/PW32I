@@ -107,6 +107,45 @@ module tt_um_pw32i (
       .next_pc(ctrl_next_pc)
     );
 
+`ifdef SYNTH
+    reg [7:0] sram_b0_mem [0:15];
+    reg [7:0] sram_b1_mem [0:15];
+    reg [7:0] sram_b2_mem [0:15];
+    reg [7:0] sram_b3_mem [0:15];
+    reg [7:0] sram_q0_r, sram_q1_r, sram_q2_r, sram_q3_r;
+
+    always @(posedge clk) begin
+        if (!sram_cen[0]) begin
+            if (!sram_gwen[0])
+                sram_b0_mem[sram_addr[3:0]] <= sram_d0;
+            else
+                sram_q0_r <= sram_b0_mem[sram_addr[3:0]];
+        end
+        if (!sram_cen[1]) begin
+            if (!sram_gwen[1])
+                sram_b1_mem[sram_addr[3:0]] <= sram_d1;
+            else
+                sram_q1_r <= sram_b1_mem[sram_addr[3:0]];
+        end
+        if (!sram_cen[2]) begin
+            if (!sram_gwen[2])
+                sram_b2_mem[sram_addr[3:0]] <= sram_d2;
+            else
+                sram_q2_r <= sram_b2_mem[sram_addr[3:0]];
+        end
+        if (!sram_cen[3]) begin
+            if (!sram_gwen[3])
+                sram_b3_mem[sram_addr[3:0]] <= sram_d3;
+            else
+                sram_q3_r <= sram_b3_mem[sram_addr[3:0]];
+        end
+    end
+
+    assign sram_q0 = sram_q0_r;
+    assign sram_q1 = sram_q1_r;
+    assign sram_q2 = sram_q2_r;
+    assign sram_q3 = sram_q3_r;
+`else
     gf180mcu_ocd_ip_sram__sram256x8m8wm1 sram_b0 (
       .CLK(clk),
       .CEN(sram_cen[0]),
@@ -146,6 +185,7 @@ module tt_um_pw32i (
       .D(sram_d3),
       .Q(sram_q3)
     );
+`endif
 
     // RAM Write/Reader
     always @(*) begin
