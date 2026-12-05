@@ -29,9 +29,7 @@ module Controller (
     wire [31:0] imm_u = {instr[31:12], 12'h0};
     wire [31:0] imm_j = {{12{instr[31]}}, instr[19:12], instr[20], instr[30:21], 1'b0};
 
-    wire [11:0] funct12 = instr[31:20];
     wire [4:0]  shamt   = (opcode == OP_IMM_OP) ? instr[24:20] : rs2_dat[4:0];
-
     wire        is_sub  = (opcode == OP_REG_OP) && (funct3 == SUB_F3) && (funct7 == SUB_F7);
     wire [31:0] alu_b   = (opcode == STORE_OP) ? imm_s : ((opcode == OP_REG_OP) ? (is_sub ? ~rs2_dat : rs2_dat) : imm_i);
     wire [31:0] alu_sum = rs1_dat + alu_b + {31'h0, is_sub};
@@ -147,9 +145,9 @@ module Controller (
                     ADDI_F3:  reg_dat = alu_sum;
                     SLTI_F3:  reg_dat = {31'h0, cmp_lt};
                     SLTIU_F3: reg_dat = {31'h0, cmp_ltu};
-                    XORI_F3:  reg_dat = rs1_dat ^ imm_i;
-                    ORI_F3:   reg_dat = rs1_dat | imm_i;
-                    ANDI_F3:  reg_dat = rs1_dat & imm_i;
+                    XORI_F3:  reg_dat = rs1_dat ^ cmp_b;
+                    ORI_F3:   reg_dat = rs1_dat | cmp_b;
+                    ANDI_F3:  reg_dat = rs1_dat & cmp_b;
                     SLLI_F3: begin
                         if (funct7 == SLLI_F7) begin
                             reg_dat = shift_l;
@@ -211,7 +209,7 @@ module Controller (
                     end
                     XOR_F3: begin
                         if (funct7 == XOR_F7) begin
-                            reg_dat = rs1_dat ^ rs2_dat;
+                            reg_dat = rs1_dat ^ cmp_b;
                         end else begin
                             reg_we = 1'b0;
                             halt   = 1'b1;
@@ -227,7 +225,7 @@ module Controller (
                     end
                     OR_F3: begin
                         if (funct7 == OR_F7) begin
-                            reg_dat = rs1_dat | rs2_dat;
+                            reg_dat = rs1_dat | cmp_b;
                         end else begin
                             reg_we = 1'b0;
                             halt   = 1'b1;
@@ -235,7 +233,7 @@ module Controller (
                     end
                     AND_F3: begin
                         if (funct7 == AND_F7) begin
-                            reg_dat = rs1_dat & rs2_dat;
+                            reg_dat = rs1_dat & cmp_b;
                         end else begin
                             reg_we = 1'b0;
                             halt   = 1'b1;
@@ -254,10 +252,7 @@ module Controller (
             end
 
             SYSTEM_OP: begin
-                if (funct3 == SYSTEM_F3 && (funct12 == ECALL_F12 || funct12 == EBREAK_F12))
-                    halt = 1'b1;
-                else
-                    halt = 1'b1;
+                halt = 1'b1;
             end
 
             default: begin

@@ -24,7 +24,7 @@ module SPIHandler(
     reg run1, run2;
 
     // SCK/CLK sync
-    always @(posedge clk) begin
+    always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             csn1     <= 1'b1;
             csn2     <= 1'b1;
@@ -47,7 +47,7 @@ module SPIHandler(
     wire csn_act   = ~csn2;            // is csn in action
     wire exec_mode = csn2 & run2;      // execute mode when cs_n high and en_run high
 
-    always @(posedge clk) begin
+    always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             mem_we   <= 1'b0;
             datin    <= 8'h00;
