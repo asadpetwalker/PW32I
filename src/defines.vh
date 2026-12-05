@@ -24,7 +24,7 @@ localparam JAL   = 7'h6F; // PC + imm -> pc, PC + 4 -> rd
 // OPCODE, FUNCT3
 localparam JALR_OP     = 7'h67; // (rs1 + imm) & ~1 -> pc, PC + 4 -> rd
 localparam JALR_F3     = 3'h0;  // [JALR_OP funct3] jump and link register
-
+        
 localparam BRANCH_OP   = 7'h63; // conditional branch group (selected by funct3)
 localparam BEQ_F3      = 3'h0;  // [BRANCH_OP funct3] rs1 == rs2 -> PC + imm -> pc
 localparam BNE_F3      = 3'h1;  // [BRANCH_OP funct3] rs1 != rs2 -> PC + imm -> pc

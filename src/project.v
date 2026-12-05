@@ -47,16 +47,11 @@ module tt_um_pw32i (
     reg  [31:0] pc;
     reg  [31:0] instr;
 
-    wire [6:0] opcode = instr[6:0];
-    wire [4:0] rd     = instr[11:7];
-    wire [2:0] funct3 = instr[14:12];
-    wire [4:0] rs1    = instr[19:15];
-    wire [4:0] rs2    = instr[24:20];
-    wire [6:0] funct7 = instr[31:25];
+    wire [4:0] rs1 = instr[19:15];
+    wire [4:0] rs2 = instr[24:20];
 
     wire [31:0] rs1_dat = (rs1 == 5'd0) ? 32'h0 : regs[rs1];
     wire [31:0] rs2_dat = (rs2 == 5'd0) ? 32'h0 : regs[rs2];
-    wire [3:0]  sflags  = {1'b0, (rs1_dat < rs2_dat), ($signed(rs1_dat) < $signed(rs2_dat)), (rs1_dat == rs2_dat)};
 
     wire                  ctrl_reg_we;
     wire [3:0]            ctrl_mem_we;
@@ -84,15 +79,8 @@ module tt_um_pw32i (
     Controller ctrl (
       .clk(clk),
       .rst_n(rst_n),
-      .sflags(sflags),
       .state(state),
       .instr(instr),
-      .opcode(opcode),
-      .rd(rd),
-      .funct3(funct3),
-      .rs1(rs1),
-      .rs2(rs2),
-      .funct7(funct7),
       .rs1_dat(rs1_dat),
       .rs2_dat(rs2_dat),
       .pc(pc),
