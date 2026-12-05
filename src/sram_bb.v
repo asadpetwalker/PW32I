@@ -47,7 +47,7 @@ module gf180mcu_ocd_ip_sram__sram256x8m8wm1 (
   input           CEN,    //Chip Enable Negative
   input           GWEN,   //Global Write Enable Negative
   input   [7:0]   WEN,    //Write Enable Negative
-  input   [8:0]   A,
+  input   [7:0]   A,
   input   [7:0]   D,
   output  [7:0]   Q
 );
