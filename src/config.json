@@ -31,7 +31,11 @@
   "FP_MACRO_VERTICAL_HALO": 14,
   "PDN_HORIZONTAL_HALO": 2,
   "PDN_VERTICAL_HALO": 10,
-
+  
+  "PDN_OBSTRUCTIONS": [
+    ["Metal4", 9.0, 0.0, 12.0, 736.96]
+  ],
+  
   "PDN_MACRO_CONNECTIONS": [
     "sram_b0 VPWR VGND VDD VSS",
     "sram_b1 VPWR VGND VDD VSS",
