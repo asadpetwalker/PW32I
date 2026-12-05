@@ -297,7 +297,7 @@ module tt_um_pw32i (
                     if (ctrl_halt) begin
                         state <= HALT;
                     end else begin
-                        wb_bank_we  <= (ctrl_reg_we && (instr[11:7] != 5'd0)) ? (4'b0001 << instr[11:10]) : 4'h0;
+                        wb_bank_we  <= ((ctrl_reg_we || ctrl_mem_re) && (instr[11:7] != 5'd0)) ? (4'b0001 << instr[11:10]) : 4'h0;
                         wb_rd       <= instr[9:7];
                         wb_mem_re   <= ctrl_mem_re;
                         wb_mem_we   <= ctrl_mem_we;
