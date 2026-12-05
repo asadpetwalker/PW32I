@@ -27,10 +27,10 @@
   "DIODE_PADDING": 2,
 
   "PDN_CFG": "dir::pdn_cfg.tcl",
-  "FP_MACRO_HORIZONTAL_HALO": 8,
-  "FP_MACRO_VERTICAL_HALO": 14,
-  "PDN_HORIZONTAL_HALO": 2,
-  "PDN_VERTICAL_HALO": 10,
+  "FP_MACRO_HORIZONTAL_HALO": 15,
+  "FP_MACRO_VERTICAL_HALO": 15,
+  "PDN_HORIZONTAL_HALO": 15,
+  "PDN_VERTICAL_HALO": 15,
 
   "PDN_MACRO_CONNECTIONS": [
     "sram_b0 VPWR VGND VDD VSS",
@@ -63,19 +63,19 @@
       },
       "instances": {
         "sram_b0": {
-          "location": [40, 40],
+          "location": [20, 20],
           "orientation": "N"
         },
         "sram_b1": {
-          "location": [740, 40],
+          "location": [900, 20],
           "orientation": "N"
         },
         "sram_b2": {
-          "location": [40, 460],
+          "location": [20, 600],
           "orientation": "N"
         },
         "sram_b3": {
-          "location": [740, 460],
+          "location": [900, 600],
           "orientation": "N"
         }
       }
@@ -92,7 +92,10 @@
   "FP_SIZING": "absolute",
   "IO_PIN_H_LENGTH": 2,
   "IO_PIN_V_LENGTH": 2,
-  "PDN_VPITCH": 38.87,
+  "FP_PDN_VPITCH": 38.87,
+  "FP_PDN_VOFFSET": 5,
+  "FP_PDN_HOFFSET": 5,
+  "FP_PDN_VERTICAL_LAYER": "Metal4",
   "RUN_CTS": 1,
   "PDN_MULTILAYER": 0,
   "MAGIC_DEF_LABELS": 0,
