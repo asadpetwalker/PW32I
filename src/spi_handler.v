@@ -23,6 +23,8 @@ module SPIHandler(
     reg mosi1, mosi2;
     reg run1, run2;
 
+    wire _unused_spi = &{datin[7], 1'b0};
+
     // SCK/CLK sync
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin

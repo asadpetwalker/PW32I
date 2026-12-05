@@ -8,6 +8,7 @@ if {[info exists ::env(FP_PDN_VERTICAL_LAYER)]} {
     set v_layer $::env(PDN_VERTICAL_LAYER)
 }
 
+# Resolve pitch, width, offset safely
 set v_pitch 38.87
 if {[info exists ::env(PDN_VPITCH)]} {
     set v_pitch $::env(PDN_VPITCH)
@@ -29,6 +30,7 @@ if {[info exists ::env(PDN_VOFFSET)]} {
     set v_offset $::env(FP_PDN_VOFFSET)
 }
 
+# Resolve macro halos safely
 set h_halo 2.0
 if {[info exists ::env(PDN_HORIZONTAL_HALO)]} {
     set h_halo $::env(PDN_HORIZONTAL_HALO)
