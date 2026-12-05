@@ -15,7 +15,7 @@ module SPIHandler(
     output reg [ADDRw - 1:0] ram_addr
 );
 
-    reg [7:0] datin;
+    reg [6:0] datin;
     reg [2:0] bit_cnt;
 
     reg csn1, csn2;
@@ -50,7 +50,7 @@ module SPIHandler(
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             mem_we   <= 1'b0;
-            datin    <= 8'h00;
+            datin    <= 7'h00;
             ram_addr <= {ADDRw{1'b0}};
             ram_dout <= 8'h00;
             bit_cnt  <= 3'd0;
@@ -62,7 +62,7 @@ module SPIHandler(
 
             if (csn_act && !exec_mode) begin
                 if (pos_sck) begin
-                    datin <= {datin[6:0], mosi2};
+                    datin <= {datin[5:0], mosi2};
 
                     if (bit_cnt == 3'd7) begin
                         mem_we   <= 1'b1;
