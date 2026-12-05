@@ -37,3 +37,7 @@ define_pdn_grid \
 add_pdn_connect \
     -grid macro_grid \
     -layers "Metal2 $::env(FP_PDN_VERTICAL_LAYER)"
+
+add_pdn_connect \
+    -grid macro_grid \
+    -layers "Metal3 $::env(FP_PDN_VERTICAL_LAYER)"
