@@ -43,7 +43,7 @@ module Controller (
     wire        cmp_ltu = (rs1_dat < cmp_b);
 
     wire [31:0] shift_l = rs1_dat << shamt;
-    wire [32:0] shift_r = $signed({funct7[5] & rs1_dat[31], rs1_dat}) >>> shamt;
+    wire [31:0] shift_r = funct7[5] ? ($signed(rs1_dat) >>> shamt) : (rs1_dat >> shamt);
 
     reg [7:0]  load_byte;
     reg [15:0] load_half;
