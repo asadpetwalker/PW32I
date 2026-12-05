@@ -1,6 +1,11 @@
 {
-  "PL_TARGET_DENSITY_PCT": 60,
+  "PL_TARGET_DENSITY_PCT": 50,
   "CLOCK_PERIOD": 50,
+
+  "SYNTH_STRATEGY": "AREA 0",
+  "SYNTH_MAX_FANOUT": 12,
+  "PL_ROUTABILITY_DRIVEN": true,
+  "PL_TIME_DRIVEN": true,
 
   "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
   "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
@@ -17,8 +22,8 @@
   "DIODE_ON_PORTS": "both",
 
   "PDN_CFG": "dir::pdn_cfg.tcl",
-  "FP_MACRO_HORIZONTAL_HALO": 2,
-  "FP_MACRO_VERTICAL_HALO": 10,
+  "FP_MACRO_HORIZONTAL_HALO": 6,
+  "FP_MACRO_VERTICAL_HALO": 12,
   "PDN_HORIZONTAL_HALO": 2,
   "PDN_VERTICAL_HALO": 10,
 
@@ -57,15 +62,15 @@
           "orientation": "N"
         },
         "sram_b1": {
-          "location": [390, 40],
+          "location": [740, 40],
           "orientation": "N"
         },
         "sram_b2": {
-          "location": [40, 320],
+          "location": [40, 460],
           "orientation": "N"
         },
         "sram_b3": {
-          "location": [390, 320],
+          "location": [740, 460],
           "orientation": "N"
         }
       }
@@ -81,11 +86,11 @@
   "RIGHT_MARGIN_MULT": 6,
   "FP_SIZING": "absolute",
   "GRT_ALLOW_CONGESTION": 1,
-  "FP_IO_HLENGTH": 2,
-  "FP_IO_VLENGTH": 2,
-  "FP_PDN_VPITCH": 38.87,
+  "IO_PIN_H_LENGTH": 2,
+  "IO_PIN_V_LENGTH": 2,
+  "PDN_VPITCH": 38.87,
   "RUN_CTS": 1,
-  "FP_PDN_MULTILAYER": 0,
+  "PDN_MULTILAYER": 0,
   "MAGIC_DEF_LABELS": 0,
   "MAGIC_WRITE_LEF_PINONLY": 1
 }

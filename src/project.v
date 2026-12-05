@@ -39,14 +39,29 @@ module tt_um_pw32i (
     wire [31:0] sram_q_word = {sram_q3, sram_q2, sram_q1, sram_q0};
 
     // Registers
-    reg  [31:0] regs [0:31];
-    integer i;
+    reg  [31:0] regs_b0 [0:7];
+    reg  [31:0] regs_b1 [0:7];
+    reg  [31:0] regs_b2 [0:7];
+    reg  [31:0] regs_b3 [0:7];
+    integer i0, i1, i2, i3;
+
+    (* keep = "true" *) reg rst_b0, rst_b1, rst_b2, rst_b3;
+    (* keep = "true" *) reg [31:0] wdat_b0, wdat_b1, wdat_b2, wdat_b3;
+    (* keep = "true" *) reg [7:0]  pc_word;
 
     reg  [2:0]  state;
     reg  [31:0] pc;
     reg  [31:0] instr;
     reg  [31:0] rs1_dat;
     reg  [31:0] rs2_dat;
+
+    reg  [3:0]           wb_bank_we;
+    reg  [2:0]           wb_rd;
+    reg                  wb_mem_re;
+    reg  [3:0]           wb_mem_we;
+    reg  [(ADDRw - 3):0] wb_mem_addr;
+    reg  [7:0]           wb_d0, wb_d1, wb_d2, wb_d3;
+    reg  [31:0]          wb_next_pc;
 
     wire                  ctrl_reg_we;
     wire [3:0]            ctrl_mem_we;
@@ -55,6 +70,18 @@ module tt_um_pw32i (
     wire [(ADDRw - 3):0]  ctrl_mem_addr;
     wire [31:0]           ctrl_reg_dat;
     wire [31:0]           ctrl_next_pc;
+
+    wire [31:0] rs1_b0 = (sram_q_word[17:15] == 3'd0) ? 32'h0 : regs_b0[sram_q_word[17:15]];
+    wire [31:0] rs1_b1 = regs_b1[sram_q_word[17:15]];
+    wire [31:0] rs1_b2 = regs_b2[sram_q_word[17:15]];
+    wire [31:0] rs1_b3 = regs_b3[sram_q_word[17:15]];
+
+    wire [31:0] rs2_b0 = (sram_q_word[22:20] == 3'd0) ? 32'h0 : regs_b0[sram_q_word[22:20]];
+    wire [31:0] rs2_b1 = regs_b1[sram_q_word[22:20]];
+    wire [31:0] rs2_b2 = regs_b2[sram_q_word[22:20]];
+    wire [31:0] rs2_b3 = regs_b3[sram_q_word[22:20]];
+
+    wire wb_commit = (state == WRITEBACK && !wb_mem_re) || (state == LOAD_WB);
 
 
     SPIHandler spiHandle (
@@ -151,34 +178,95 @@ module tt_um_pw32i (
         end else if (execute_mode && state != HALT) begin
             sram_cen  = 4'h0;
             sram_gwen = 4'hF;
-            sram_addr = pc[ADDRw - 1:2];
+            sram_addr = pc_word;
 
-            if (state == EXECUTE && ctrl_mem_re) begin
-                sram_addr = ctrl_mem_addr;
-            end else if (state == EXECUTE && |ctrl_mem_we) begin
-                sram_gwen = ~ctrl_mem_we;
-                sram_addr = ctrl_mem_addr;
-                sram_d0   = rs2_dat[7:0];
-                sram_d1   = (ctrl_mem_we == 4'b0010) ? rs2_dat[7:0] : rs2_dat[15:8];
-                sram_d2   = (ctrl_mem_we == 4'b1111) ? rs2_dat[23:16] : rs2_dat[7:0];
-                sram_d3   = (ctrl_mem_we == 4'b1111) ? rs2_dat[31:24] : ((ctrl_mem_we == 4'b1100) ? rs2_dat[15:8] : rs2_dat[7:0]);
+            if (state == MEM_ACCESS || (state == WRITEBACK && wb_mem_re) || state == LOAD_WB) begin
+                sram_addr = wb_mem_addr;
+            end else if (state == WRITEBACK && |wb_mem_we) begin
+                sram_gwen = ~wb_mem_we;
+                sram_addr = wb_mem_addr;
+                sram_d0   = wb_d0;
+                sram_d1   = wb_d1;
+                sram_d2   = wb_d2;
+                sram_d3   = wb_d3;
             end
+        end
+    end
+
+    // Register Banks
+    always @(posedge clk) begin
+        rst_b0 <= rst_n;
+        rst_b1 <= rst_n;
+        rst_b2 <= rst_n;
+        rst_b3 <= rst_n;
+    end
+
+    always @(posedge clk) begin
+        if (!rst_b0) begin
+            for (i0 = 1; i0 < 8; i0 = i0 + 1)
+                regs_b0[i0] <= 32'h0;
+        end else if (wb_commit && wb_bank_we[0] && (wb_rd != 3'd0)) begin
+            regs_b0[wb_rd] <= wdat_b0;
+        end
+    end
+
+    always @(posedge clk) begin
+        if (!rst_b1) begin
+            for (i1 = 0; i1 < 8; i1 = i1 + 1)
+                regs_b1[i1] <= 32'h0;
+        end else if (wb_commit && wb_bank_we[1]) begin
+            regs_b1[wb_rd] <= wdat_b1;
+        end
+    end
+
+    always @(posedge clk) begin
+        if (!rst_b2) begin
+            for (i2 = 0; i2 < 8; i2 = i2 + 1)
+                regs_b2[i2] <= 32'h0;
+        end else if (wb_commit && wb_bank_we[2]) begin
+            regs_b2[wb_rd] <= wdat_b2;
+        end
+    end
+
+    always @(posedge clk) begin
+        if (!rst_b3) begin
+            for (i3 = 0; i3 < 8; i3 = i3 + 1)
+                regs_b3[i3] <= 32'h0;
+        end else if (wb_commit && wb_bank_we[3]) begin
+            regs_b3[wb_rd] <= wdat_b3;
         end
     end
 
     // Controller Block
     always @(posedge clk) begin
         if (!rst_n) begin
-            state   <= FETCH;
-            pc      <= 32'h0;
-            instr   <= 32'h0;
-            rs1_dat <= 32'h0;
-            rs2_dat <= 32'h0;
-            for (i = 0; i < 32; i = i + 1)
-                regs[i] <= 32'h0;
+            state       <= FETCH;
+            pc          <= 32'h0;
+            pc_word     <= 8'h00;
+            instr       <= 32'h0;
+            rs1_dat     <= 32'h0;
+            rs2_dat     <= 32'h0;
+            wb_bank_we  <= 4'h0;
+            wb_rd       <= 3'd0;
+            wb_mem_re   <= 1'b0;
+            wb_mem_we   <= 4'h0;
+            wb_mem_addr <= {(ADDRw - 2){1'b0}};
+            wb_d0       <= 8'h00;
+            wb_d1       <= 8'h00;
+            wb_d2       <= 8'h00;
+            wb_d3       <= 8'h00;
+            wb_next_pc  <= 32'h0;
+            wdat_b0     <= 32'h0;
+            wdat_b1     <= 32'h0;
+            wdat_b2     <= 32'h0;
+            wdat_b3     <= 32'h0;
         end else if (!execute_mode) begin
-            state <= FETCH;
-            pc    <= 32'h0;
+            state      <= FETCH;
+            pc         <= 32'h0;
+            pc_word    <= 8'h00;
+            wb_bank_we <= 4'h0;
+            wb_mem_re  <= 1'b0;
+            wb_mem_we  <= 4'h0;
         end else if (!spi_mem_we) begin
             case (state)
                 FETCH: begin
@@ -186,30 +274,73 @@ module tt_um_pw32i (
                 end
 
                 DECODE: begin
-                    instr   <= sram_q_word;
-                    rs1_dat <= (sram_q_word[19:15] == 5'd0) ? 32'h0 : regs[sram_q_word[19:15]];
-                    rs2_dat <= (sram_q_word[24:20] == 5'd0) ? 32'h0 : regs[sram_q_word[24:20]];
-                    state   <= EXECUTE;
+                    instr <= sram_q_word;
+
+                    case (sram_q_word[19:18])
+                        2'b00: rs1_dat <= rs1_b0;
+                        2'b01: rs1_dat <= rs1_b1;
+                        2'b10: rs1_dat <= rs1_b2;
+                        2'b11: rs1_dat <= rs1_b3;
+                    endcase
+
+                    case (sram_q_word[24:23])
+                        2'b00: rs2_dat <= rs2_b0;
+                        2'b01: rs2_dat <= rs2_b1;
+                        2'b10: rs2_dat <= rs2_b2;
+                        2'b11: rs2_dat <= rs2_b3;
+                    endcase
+
+                    state <= EXECUTE;
                 end
 
                 EXECUTE: begin
                     if (ctrl_halt) begin
                         state <= HALT;
-                    end else if (ctrl_mem_re) begin
-                        state <= WRITEBACK;
                     end else begin
-                        if (ctrl_reg_we && (instr[11:7] != 5'd0))
-                            regs[instr[11:7]] <= ctrl_reg_dat;
-                        pc    <= ctrl_next_pc;
-                        state <= FETCH;
+                        wb_bank_we  <= (ctrl_reg_we && (instr[11:7] != 5'd0)) ? (4'b0001 << instr[11:10]) : 4'h0;
+                        wb_rd       <= instr[9:7];
+                        wb_mem_re   <= ctrl_mem_re;
+                        wb_mem_we   <= ctrl_mem_we;
+                        wb_mem_addr <= ctrl_mem_addr;
+                        wb_next_pc  <= ctrl_next_pc;
+                        wb_d0       <= rs2_dat[7:0];
+                        wb_d1       <= (ctrl_mem_we == 4'b0010) ? rs2_dat[7:0] : rs2_dat[15:8];
+                        wb_d2       <= (ctrl_mem_we == 4'b1111) ? rs2_dat[23:16] : rs2_dat[7:0];
+                        wb_d3       <= (ctrl_mem_we == 4'b1111) ? rs2_dat[31:24] : ((ctrl_mem_we == 4'b1100) ? rs2_dat[15:8] : rs2_dat[7:0]);
+                        wdat_b0     <= ctrl_reg_dat;
+                        wdat_b1     <= ctrl_reg_dat;
+                        wdat_b2     <= ctrl_reg_dat;
+                        wdat_b3     <= ctrl_reg_dat;
+                        state       <= ctrl_mem_re ? MEM_ACCESS : WRITEBACK;
                     end
                 end
 
+                MEM_ACCESS: begin
+                    state <= WRITEBACK;
+                end
+
                 WRITEBACK: begin
-                    if (ctrl_reg_we && (instr[11:7] != 5'd0))
-                        regs[instr[11:7]] <= ctrl_reg_dat;
-                    pc    <= ctrl_next_pc;
-                    state <= FETCH;
+                    if (wb_mem_re) begin
+                        wdat_b0 <= ctrl_reg_dat;
+                        wdat_b1 <= ctrl_reg_dat;
+                        wdat_b2 <= ctrl_reg_dat;
+                        wdat_b3 <= ctrl_reg_dat;
+                        state   <= LOAD_WB;
+                    end else begin
+                        pc         <= wb_next_pc;
+                        pc_word    <= wb_next_pc[ADDRw - 1:2];
+                        wb_bank_we <= 4'h0;
+                        wb_mem_we  <= 4'h0;
+                        state      <= FETCH;
+                    end
+                end
+
+                LOAD_WB: begin
+                    pc         <= wb_next_pc;
+                    pc_word    <= wb_next_pc[ADDRw - 1:2];
+                    wb_bank_we <= 4'h0;
+                    wb_mem_re  <= 1'b0;
+                    state      <= FETCH;
                 end
 
                 HALT: begin

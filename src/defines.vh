@@ -6,11 +6,13 @@ localparam ADDRw = 10;
 
 // States
 
-localparam FETCH     = 3'h0;
-localparam DECODE    = 3'h1;
-localparam EXECUTE   = 3'h2;
-localparam HALT      = 3'h3;
-localparam WRITEBACK = 3'h4;
+localparam FETCH      = 3'h0;
+localparam DECODE     = 3'h1;
+localparam EXECUTE    = 3'h2;
+localparam HALT       = 3'h3;
+localparam WRITEBACK  = 3'h4;
+localparam MEM_ACCESS = 3'h5;
+localparam LOAD_WB    = 3'h6;
 
 // Default RV32I OPCODES
 
