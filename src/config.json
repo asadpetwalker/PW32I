@@ -33,7 +33,8 @@
   "PDN_VERTICAL_HALO": 10,
   
   "PDN_OBSTRUCTIONS": [
-    ["Metal4", 9.0, 0.0, 12.0, 736.96]
+    ["Metal4", 9.0, 0.0, 12.0, 736.96],
+    ["Metal4", 5.9, 0.0, 8.1, 736.96]
   ],
 
   "PDN_MACRO_CONNECTIONS": [
