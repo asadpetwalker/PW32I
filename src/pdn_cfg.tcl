@@ -34,7 +34,6 @@ define_pdn_grid \
     -starts_with POWER \
     -halo "$::env(FP_PDN_HORIZONTAL_HALO) $::env(FP_PDN_VERTICAL_HALO)"
 
-
 add_pdn_connect \
     -grid macro_grid \
     -layers "Metal3 $::env(FP_PDN_VERTICAL_LAYER)"

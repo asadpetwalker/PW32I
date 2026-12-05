@@ -1,0 +1,1006 @@
+{
+  "PL_TARGET_DENSITY_PCT": 52,
+  "GPL_CELL_PADDING": 1,
+  "DPL_CELL_PADDING": 1,
+  "GRT_MACRO_EXTENSION": 2,
+  "GRT_LAYER_ADJUSTMENTS": [0.0, 0.05, 0.05, 0.99, 0.0],
+  "GRT_ALLOW_CONGESTION": 1,
+  "CLOCK_PERIOD": 50,
+
+  "SYNTH_STRATEGY": "AREA 0",
+  "SYNTH_MAX_FANOUT": 12,
+  "PL_ROUTABILITY_DRIVEN": true,
+  "PL_TIME_DRIVEN": true,
+
+  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
+  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
+
+  "RUN_LINTER": 1,
+  "LINTER_INCLUDE_PDK_MODELS": 1,
+
+  "CLOCK_PORT": "clk",
+
+  "GRT_REPAIR_ANTENNAS": 1,
+  "GRT_ANTENNA_REPAIR_ITERS": 15,
+  "GRT_ANTENNA_REPAIR_MARGIN": 30,
+  "DIODE_ON_PORTS": "in",
+  "DIODE_PADDING": 2,
+
+  "PDN_CFG": "dir::pdn_cfg.tcl",
+  "FP_MACRO_HORIZONTAL_HALO": 8,
+  "FP_MACRO_VERTICAL_HALO": 14,
+  "PDN_HORIZONTAL_HALO": 2,
+  "PDN_VERTICAL_HALO": 10,
+
+  "PDN_MACRO_CONNECTIONS": [
+    "sram_b0 VPWR VGND VDD VSS",
+    "sram_b1 VPWR VGND VDD VSS",
+    "sram_b2 VPWR VGND VDD VSS",
+    "sram_b3 VPWR VGND VDD VSS"
+  ],
+
+  "MACROS": {
+    "gf180mcu_ocd_ip_sram__sram256x8m8wm1": {
+      "gds": [
+        "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1.gds"
+      ],
+      "lef": [
+        "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1.lef"
+      ],
+      "vh": [
+        "dir::sram_bb.v"
+      ],
+      "lib": {
+        "*_tt_025C_3v30": [
+          "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1__tt_025C_3v30.lib"
+        ],
+        "*_ss_125C_3v00": [
+          "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1__ss_125C_3v00.lib"
+        ],
+        "*_ff_n40C_3v60": [
+          "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1__ff_n40C_3v60.lib"
+        ]
+      },
+      "instances": {
+        "sram_b0": {
+          "location": [40, 40],
+          "orientation": "N"
+        },
+        "sram_b1": {
+          "location": [740, 40],
+          "orientation": "N"
+        },
+        "sram_b2": {
+          "location": [40, 460],
+          "orientation": "N"
+        },
+        "sram_b3": {
+          "location": [740, 460],
+          "orientation": "N"
+        }
+      }
+    }
+  },
+
+  "RUN_KLAYOUT_XOR": 0,
+  "RUN_KLAYOUT_DRC": 0,
+  "DESIGN_REPAIR_BUFFER_OUTPUT_PORTS": 0,
+  "TOP_MARGIN_MULT": 1,
+  "BOTTOM_MARGIN_MULT": 1,
+  "LEFT_MARGIN_MULT": 6,
+  "RIGHT_MARGIN_MULT": 6,
+  "FP_SIZING": "absolute",
+  "IO_PIN_H_LENGTH": 2,
+  "IO_PIN_V_LENGTH": 2,
+  "PDN_VPITCH": 38.87,
+  "RUN_CTS": 1,
+  "PDN_MULTILAYER": 0,
+  "MAGIC_DEF_LABELS": 0,
+  "MAGIC_WRITE_LEF_PINONLY": 1
+}`default_nettype none
+`include "defines.vh"
+
+module Controller (
+    input wire [2:0] state,
+
+    input wire [31:0] instr,
+    input wire [31:0] rs1_dat,
+    input wire [31:0] rs2_dat,
+    input wire [31:0] pc,
+    input wire [31:0] mem_dat_in,
+
+    output reg                  reg_we,
+    output reg  [3:0]           mem_we,
+    output reg                  mem_re,
+    output reg                  halt,
+    output reg  [(ADDRw - 3):0] mem_addr,
+    output reg  [31:0]          reg_dat,
+    output reg  [31:0]          next_pc
+);
+
+    wire [6:0] opcode = instr[6:0];
+    wire [2:0] funct3 = instr[14:12];
+    wire [6:0] funct7 = instr[31:25];
+
+    wire [31:0] imm_i = {{20{instr[31]}}, instr[31:20]};
+    wire [31:0] imm_s = {{20{instr[31]}}, instr[31:25], instr[11:7]};
+    wire [31:0] imm_b = {{20{instr[31]}}, instr[7], instr[30:25], instr[11:8], 1'b0};
+    wire [31:0] imm_u = {instr[31:12], 12'h0};
+    wire [31:0] imm_j = {{12{instr[31]}}, instr[19:12], instr[20], instr[30:21], 1'b0};
+
+    wire [4:0]  shamt   = (opcode == OP_IMM_OP) ? instr[24:20] : rs2_dat[4:0];
+    wire        is_sub  = (opcode == OP_REG_OP) && (funct3 == SUB_F3) && (funct7 == SUB_F7);
+    wire [31:0] alu_b   = (opcode == STORE_OP) ? imm_s : ((opcode == OP_REG_OP) ? (is_sub ? ~rs2_dat : rs2_dat) : imm_i);
+    wire [31:0] alu_sum = rs1_dat + alu_b + {31'h0, is_sub};
+
+    wire [31:0] pc_plus_imm = pc + ((opcode == AUIPC) ? imm_u : ((opcode == JAL) ? imm_j : imm_b));
+    wire [31:0] pc_plus_4   = pc + 32'd4;
+
+    wire [31:0] cmp_b   = (opcode == OP_IMM_OP) ? imm_i : rs2_dat;
+    wire        cmp_eq  = (rs1_dat == cmp_b);
+    wire        cmp_lt  = ($signed(rs1_dat) < $signed(cmp_b));
+    wire        cmp_ltu = (rs1_dat < cmp_b);
+
+    wire [31:0] shift_l = rs1_dat << shamt;
+    wire [31:0] shift_r = funct7[5] ? ($signed(rs1_dat) >>> shamt) : (rs1_dat >> shamt);
+
+    reg [7:0]  load_byte;
+    reg [15:0] load_half;
+
+    always @(*) begin
+        reg_we   = 1'b0;
+        mem_we   = 4'h0;
+        mem_re   = 1'b0;
+        halt     = 1'b0;
+        mem_addr = {(ADDRw - 2){1'b0}};
+        reg_dat  = 32'h0;
+        next_pc  = pc_plus_4;
+
+        load_byte = 8'h0;
+        load_half = 16'h0;
+
+        case (opcode)
+            LUI: begin
+                reg_we  = 1'b1;
+                reg_dat = imm_u;
+            end
+
+            AUIPC: begin
+                reg_we  = 1'b1;
+                reg_dat = pc_plus_imm;
+            end
+
+            JAL: begin
+                reg_we  = 1'b1;
+                reg_dat = pc_plus_4;
+                next_pc = pc_plus_imm;
+            end
+
+            JALR_OP: begin
+                if (funct3 == JALR_F3) begin
+                    reg_we  = 1'b1;
+                    reg_dat = pc_plus_4;
+                    next_pc = alu_sum & ~32'd1;
+                end else begin
+                    halt = 1'b1;
+                end
+            end
+
+            BRANCH_OP: begin
+                case (funct3)
+                    BEQ_F3:  if (cmp_eq)   next_pc = pc_plus_imm;
+                    BNE_F3:  if (!cmp_eq)  next_pc = pc_plus_imm;
+                    BLT_F3:  if (cmp_lt)   next_pc = pc_plus_imm;
+                    BGE_F3:  if (!cmp_lt)  next_pc = pc_plus_imm;
+                    BLTU_F3: if (cmp_ltu)  next_pc = pc_plus_imm;
+                    BGEU_F3: if (!cmp_ltu) next_pc = pc_plus_imm;
+                    default: halt = 1'b1;
+                endcase
+            end
+
+            LOAD_OP: begin
+                mem_re   = (state == EXECUTE);
+                mem_addr = alu_sum[(ADDRw - 1):2];
+                reg_we   = (state == WRITEBACK);
+
+                case (alu_sum[1:0])
+                    2'b00: load_byte = mem_dat_in[7:0];
+                    2'b01: load_byte = mem_dat_in[15:8];
+                    2'b10: load_byte = mem_dat_in[23:16];
+                    2'b11: load_byte = mem_dat_in[31:24];
+                endcase
+
+                load_half = alu_sum[1] ? mem_dat_in[31:16] : mem_dat_in[15:0];
+
+                case (funct3)
+                    LB_F3:  reg_dat = {{24{load_byte[7]}}, load_byte};
+                    LH_F3:  reg_dat = {{16{load_half[15]}}, load_half};
+                    LW_F3:  reg_dat = mem_dat_in;
+                    LBU_F3: reg_dat = {24'h0, load_byte};
+                    LHU_F3: reg_dat = {16'h0, load_half};
+                    default: begin
+                        mem_re = 1'b0;
+                        reg_we = 1'b0;
+                        halt   = 1'b1;
+                    end
+                endcase
+            end
+
+            STORE_OP: begin
+                mem_addr = alu_sum[(ADDRw - 1):2];
+
+                case (funct3)
+                    SB_F3:   mem_we = 4'b0001 << alu_sum[1:0];
+                    SH_F3:   mem_we = alu_sum[1] ? 4'b1100 : 4'b0011;
+                    SW_F3:   mem_we = 4'b1111;
+                    default: halt   = 1'b1;
+                endcase
+            end
+
+            OP_IMM_OP: begin
+                reg_we = 1'b1;
+
+                case (funct3)
+                    ADDI_F3:  reg_dat = alu_sum;
+                    SLTI_F3:  reg_dat = {31'h0, cmp_lt};
+                    SLTIU_F3: reg_dat = {31'h0, cmp_ltu};
+                    XORI_F3:  reg_dat = rs1_dat ^ cmp_b;
+                    ORI_F3:   reg_dat = rs1_dat | cmp_b;
+                    ANDI_F3:  reg_dat = rs1_dat & cmp_b;
+                    SLLI_F3: begin
+                        if (funct7 == SLLI_F7) begin
+                            reg_dat = shift_l;
+                        end else begin
+                            reg_we = 1'b0;
+                            halt   = 1'b1;
+                        end
+                    end
+                    SRLI_F3: begin
+                        if (funct7 == SRLI_F7 || funct7 == SRAI_F7) begin
+                            reg_dat = shift_r[31:0];
+                        end else begin
+                            reg_we = 1'b0;
+                            halt   = 1'b1;
+                        end
+                    end
+                    default: begin
+                        reg_we = 1'b0;
+                        halt   = 1'b1;
+                    end
+                endcase
+            end
+
+            OP_REG_OP: begin
+                reg_we = 1'b1;
+
+                case (funct3)
+                    ADD_F3: begin
+                        if (funct7 == ADD_F7 || funct7 == SUB_F7) begin
+                            reg_dat = alu_sum;
+                        end else begin
+                            reg_we = 1'b0;
+                            halt   = 1'b1;
+                        end
+                    end
+                    SLL_F3: begin
+                        if (funct7 == SLL_F7) begin
+                            reg_dat = shift_l;
+                        end else begin
+                            reg_we = 1'b0;
+                            halt   = 1'b1;
+                        end
+                    end
+                    SLT_F3: begin
+                        if (funct7 == SLT_F7) begin
+                            reg_dat = {31'h0, cmp_lt};
+                        end else begin
+                            reg_we = 1'b0;
+                            halt   = 1'b1;
+                        end
+                    end
+                    SLTU_F3: begin
+                        if (funct7 == SLTU_F7) begin
+                            reg_dat = {31'h0, cmp_ltu};
+                        end else begin
+                            reg_we = 1'b0;
+                            halt   = 1'b1;
+                        end
+                    end
+                    XOR_F3: begin
+                        if (funct7 == XOR_F7) begin
+                            reg_dat = rs1_dat ^ cmp_b;
+                        end else begin
+                            reg_we = 1'b0;
+                            halt   = 1'b1;
+                        end
+                    end
+                    SRL_F3: begin
+                        if (funct7 == SRL_F7 || funct7 == SRA_F7) begin
+                            reg_dat = shift_r[31:0];
+                        end else begin
+                            reg_we = 1'b0;
+                            halt   = 1'b1;
+                        end
+                    end
+                    OR_F3: begin
+                        if (funct7 == OR_F7) begin
+                            reg_dat = rs1_dat | cmp_b;
+                        end else begin
+                            reg_we = 1'b0;
+                            halt   = 1'b1;
+                        end
+                    end
+                    AND_F3: begin
+                        if (funct7 == AND_F7) begin
+                            reg_dat = rs1_dat & cmp_b;
+                        end else begin
+                            reg_we = 1'b0;
+                            halt   = 1'b1;
+                        end
+                    end
+                    default: begin
+                        reg_we = 1'b0;
+                        halt   = 1'b1;
+                    end
+                endcase
+            end
+
+            FENCE_OP: begin
+                if (funct3 != FENCE_F3)
+                    halt = 1'b1;
+            end
+
+            SYSTEM_OP: begin
+                halt = 1'b1;
+            end
+
+            default: begin
+                halt = 1'b1;
+            end
+        endcase
+    end
+
+endmodule`ifndef DEFINESvh
+`define DEFINESvh
+
+// ADDR Width
+localparam ADDRw = 10;
+
+// States
+
+localparam FETCH      = 3'h0;
+localparam DECODE     = 3'h1;
+localparam EXECUTE    = 3'h2;
+localparam HALT       = 3'h3;
+localparam WRITEBACK  = 3'h4;
+localparam MEM_ACCESS = 3'h5;
+localparam LOAD_WB    = 3'h6;
+
+// Default RV32I OPCODES
+
+// Requires:
+
+// OPCODE
+localparam LUI   = 7'h37; // instruction[31:12] -> rd
+localparam AUIPC = 7'h17; // instruction[31:12] + PC -> rd
+localparam JAL   = 7'h6F; // PC + imm -> pc, PC + 4 -> rd
+
+// OPCODE, FUNCT3
+localparam JALR_OP     = 7'h67; // (rs1 + imm) & ~1 -> pc, PC + 4 -> rd
+localparam JALR_F3     = 3'h0;  // [JALR_OP funct3] jump and link register
+        
+localparam BRANCH_OP   = 7'h63; // conditional branch group (selected by funct3)
+localparam BEQ_F3      = 3'h0;  // [BRANCH_OP funct3] rs1 == rs2 -> PC + imm -> pc
+localparam BNE_F3      = 3'h1;  // [BRANCH_OP funct3] rs1 != rs2 -> PC + imm -> pc
+localparam BLT_F3      = 3'h4;  // [BRANCH_OP funct3] $signed(rs1) < $signed(rs2) -> PC + imm -> pc
+localparam BGE_F3      = 3'h5;  // [BRANCH_OP funct3] $signed(rs1) >= $signed(rs2) -> PC + imm -> pc
+localparam BLTU_F3     = 3'h6;  // [BRANCH_OP funct3] rs1 < rs2 -> PC + imm -> pc
+localparam BGEU_F3     = 3'h7;  // [BRANCH_OP funct3] rs1 >= rs2 -> PC + imm -> pc
+
+localparam LOAD_OP     = 7'h03; // memory load group (selected by funct3)
+localparam LB_F3       = 3'h0;  // [LOAD_OP funct3] sext(mem[rs1 + imm][7:0]) -> rd
+localparam LH_F3       = 3'h1;  // [LOAD_OP funct3] sext(mem[rs1 + imm +: 2][15:0]) -> rd
+localparam LW_F3       = 3'h2;  // [LOAD_OP funct3] mem[rs1 + imm +: 4] -> rd
+localparam LBU_F3      = 3'h4;  // [LOAD_OP funct3] zext(mem[rs1 + imm][7:0]) -> rd
+localparam LHU_F3      = 3'h5;  // [LOAD_OP funct3] zext(mem[rs1 + imm +: 2][15:0]) -> rd
+
+localparam STORE_OP    = 7'h23; // memory store group (selected by funct3)
+localparam SB_F3       = 3'h0;  // [STORE_OP funct3] rs2[7:0] -> mem[rs1 + imm]
+localparam SH_F3       = 3'h1;  // [STORE_OP funct3] rs2[15:0] -> mem[rs1 + imm +: 2]
+localparam SW_F3       = 3'h2;  // [STORE_OP funct3] rs2[31:0] -> mem[rs1 + imm +: 4]
+
+localparam OP_IMM_OP   = 7'h13; // ALU immediate group (selected by funct3, plus funct7 for shifts)
+localparam ADDI_F3     = 3'h0;  // [OP_IMM_OP funct3] rs1 + imm -> rd
+localparam SLTI_F3     = 3'h2;  // [OP_IMM_OP funct3] ($signed(rs1) < $signed(imm)) ? 1 : 0 -> rd
+localparam SLTIU_F3    = 3'h3;  // [OP_IMM_OP funct3] (rs1 < imm) ? 1 : 0 -> rd
+localparam XORI_F3     = 3'h4;  // [OP_IMM_OP funct3] rs1 ^ imm -> rd
+localparam ORI_F3      = 3'h6;  // [OP_IMM_OP funct3] rs1 | imm -> rd
+localparam ANDI_F3     = 3'h7;  // [OP_IMM_OP funct3] rs1 & imm -> rd
+
+localparam FENCE_OP    = 7'h0F; // memory/IO ordering group
+localparam FENCE_F3    = 3'h0;  // [FENCE_OP funct3] order pred -> succ memory/IO accesses
+
+// OPCODE, FUNCT3, FUNCT7
+localparam SLLI_F3     = 3'h1;  // [OP_IMM_OP funct3] shift left logical immediate
+localparam SLLI_F7     = 7'h00; // [OP_IMM_OP + SLLI_F3 funct7] rs1 << shamt -> rd
+
+localparam SRLI_F3     = 3'h5;  // [OP_IMM_OP funct3] shift right immediate (logical or arithmetic via funct7)
+localparam SRLI_F7     = 7'h00; // [OP_IMM_OP + SRLI_F3 funct7] rs1 >> shamt (logical) -> rd
+
+localparam SRAI_F3     = 3'h5;  // [OP_IMM_OP funct3] shift right immediate (logical or arithmetic via funct7)
+localparam SRAI_F7     = 7'h20; // [OP_IMM_OP + SRAI_F3 funct7] $signed(rs1) >>> shamt (arithmetic) -> rd
+
+localparam OP_REG_OP   = 7'h33; // ALU register-register group (selected by funct3 + funct7)
+localparam ADD_F3      = 3'h0;  // [OP_REG_OP funct3] add/sub (selected by funct7)
+localparam ADD_F7      = 7'h00; // [OP_REG_OP + ADD_F3 funct7] rs1 + rs2 -> rd
+
+localparam SUB_F3      = 3'h0;  // [OP_REG_OP funct3] add/sub (selected by funct7)
+localparam SUB_F7      = 7'h20; // [OP_REG_OP + SUB_F3 funct7] rs1 - rs2 -> rd
+
+localparam SLL_F3      = 3'h1;  // [OP_REG_OP funct3] shift left logical register
+localparam SLL_F7      = 7'h00; // [OP_REG_OP + SLL_F3 funct7] rs1 << rs2[4:0] -> rd
+
+localparam SLT_F3      = 3'h2;  // [OP_REG_OP funct3] set less than signed
+localparam SLT_F7      = 7'h00; // [OP_REG_OP + SLT_F3 funct7] ($signed(rs1) < $signed(rs2)) ? 1 : 0 -> rd
+
+localparam SLTU_F3     = 3'h3;  // [OP_REG_OP funct3] set less than unsigned
+localparam SLTU_F7     = 7'h00; // [OP_REG_OP + SLTU_F3 funct7] (rs1 < rs2) ? 1 : 0 -> rd
+
+localparam XOR_F3      = 3'h4;  // [OP_REG_OP funct3] bitwise XOR register
+localparam XOR_F7      = 7'h00; // [OP_REG_OP + XOR_F3 funct7] rs1 ^ rs2 -> rd
+
+localparam SRL_F3      = 3'h5;  // [OP_REG_OP funct3] shift right register (logical or arithmetic via funct7)
+localparam SRL_F7      = 7'h00; // [OP_REG_OP + SRL_F3 funct7] rs1 >> rs2[4:0] (logical) -> rd
+
+localparam SRA_F3      = 3'h5;  // [OP_REG_OP funct3] shift right register (logical or arithmetic via funct7)
+localparam SRA_F7      = 7'h20; // [OP_REG_OP + SRA_F3 funct7] $signed(rs1) >>> rs2[4:0] (arithmetic) -> rd
+
+localparam OR_F3       = 3'h6;  // [OP_REG_OP funct3] bitwise OR register
+localparam OR_F7       = 7'h00; // [OP_REG_OP + OR_F3 funct7] rs1 | rs2 -> rd
+
+localparam AND_F3      = 3'h7;  // [OP_REG_OP funct3] bitwise AND register
+localparam AND_F7      = 7'h00; // [OP_REG_OP + AND_F3 funct7] rs1 & rs2 -> rd
+
+// SYSTEM (opcode 7'h73, funct3 3'h0, funct12 inst[31:20])
+localparam SYSTEM_OP   = 7'h73;   // system/environment trap group
+localparam SYSTEM_F3   = 3'h0;    // [SYSTEM_OP funct3] environment call/break
+localparam ECALL_F12   = 12'h000; // [SYSTEM_OP + SYSTEM_F3 funct12] environment call trap
+localparam EBREAK_F12  = 12'h001; // [SYSTEM_OP + SYSTEM_F3 funct12] breakpoint trap
+
+`endifsource $::env(SCRIPTS_DIR)/openroad/common/set_global_connections.tcl
+set_global_connections
+
+define_pdn_grid \
+    -name stdcell_grid \
+    -starts_with POWER \
+    -voltage_domain CORE \
+    -pins $::env(FP_PDN_VERTICAL_LAYER)
+
+add_pdn_stripe \
+    -grid stdcell_grid \
+    -layer $::env(FP_PDN_VERTICAL_LAYER) \
+    -width $::env(FP_PDN_VWIDTH) \
+    -pitch $::env(FP_PDN_VPITCH) \
+    -offset $::env(FP_PDN_VOFFSET) \
+    -starts_with POWER 
+
+if { $::env(FP_PDN_ENABLE_RAILS) == 1 } {
+    add_pdn_stripe \
+        -grid stdcell_grid \
+        -layer $::env(FP_PDN_RAIL_LAYER) \
+        -width $::env(FP_PDN_RAIL_WIDTH) \
+        -followpins
+
+    add_pdn_connect \
+        -grid stdcell_grid \
+        -layers "$::env(FP_PDN_RAIL_LAYER) $::env(FP_PDN_VERTICAL_LAYER)"
+}
+
+define_pdn_grid \
+    -macro \
+    -default \
+    -name macro_grid \
+    -starts_with POWER \
+    -halo "$::env(FP_PDN_HORIZONTAL_HALO) $::env(FP_PDN_VERTICAL_HALO)"
+
+
+add_pdn_connect \
+    -grid macro_grid \
+    -layers "Metal3 $::env(FP_PDN_VERTICAL_LAYER)"/*
+- Copyright (c) 2024 Asad Patwekar
+- SPDX-License-Identifier: Apache-2.0
+ */
+
+`default_nettype none
+`include "defines.vh"
+
+module tt_um_pw32i (
+    input  wire [7:0] ui_in,    // Dedicated inputs
+    output wire [7:0] uo_out,   // Dedicated outputs
+    input  wire [7:0] uio_in,   // IOs: Input path
+    output wire [7:0] uio_out,  // IOs: Output path
+    output wire [7:0] uio_oe,   // IOs: Enable path (active high: 0=input, 1=output)
+    input  wire       ena,      // always 1 when the design is powered, so you can ignore it
+    input  wire       clk,      // clock
+    input  wire       rst_n     // reset_n - low to reset
+);
+
+    wire cs_n = ui_in[0]; // spi: write to memory
+    wire sck  = ui_in[1]; // spi: clock
+    wire mosi = ui_in[2]; // spi: data
+
+    wire en_run = ui_in[3]; // run mode
+
+    wire execute_mode = cs_n & en_run; // will only start executing if both write to memory and run mode
+
+    wire               spi_mem_we;
+    wire [7:0]         spi_ram_dout;
+    wire [ADDRw - 1:0] spi_ram_addr;
+
+    // SRAM signals
+    reg  [3:0] sram_cen;
+    reg  [3:0] sram_gwen;
+    reg  [7:0] sram_addr;
+    reg  [7:0] sram_d0, sram_d1, sram_d2, sram_d3;
+
+    wire [7:0]  sram_q0, sram_q1, sram_q2, sram_q3;
+    wire [31:0] sram_q_word = {sram_q3, sram_q2, sram_q1, sram_q0};
+
+    // Registers
+    reg  [31:0] regs_b0 [0:7];
+    reg  [31:0] regs_b1 [0:7];
+    reg  [31:0] regs_b2 [0:7];
+    reg  [31:0] regs_b3 [0:7];
+    integer i0, i1, i2, i3;
+
+    reg  [2:0]  state;
+    reg  [31:0] pc;
+    reg  [31:0] instr;
+    reg  [31:0] rs1_dat;
+    reg  [31:0] rs2_dat;
+
+    reg  [3:0]           wb_bank_we;
+    reg  [2:0]           wb_rd;
+    reg                  wb_mem_re;
+    reg  [3:0]           wb_mem_we;
+    reg  [(ADDRw - 3):0] wb_mem_addr;
+    reg  [31:0]          wb_reg_dat;
+
+    wire                  ctrl_reg_we;
+    wire [3:0]            ctrl_mem_we;
+    wire                  ctrl_mem_re;
+    wire                  ctrl_halt;
+    wire [(ADDRw - 3):0]  ctrl_mem_addr;
+    wire [31:0]           ctrl_reg_dat;
+    wire [31:0]           ctrl_next_pc;
+
+    wire [31:0] rs1_b0 = (sram_q_word[17:15] == 3'd0) ? 32'h0 : regs_b0[sram_q_word[17:15]];
+    wire [31:0] rs1_b1 = regs_b1[sram_q_word[17:15]];
+    wire [31:0] rs1_b2 = regs_b2[sram_q_word[17:15]];
+    wire [31:0] rs1_b3 = regs_b3[sram_q_word[17:15]];
+
+    wire [31:0] rs2_b0 = (sram_q_word[22:20] == 3'd0) ? 32'h0 : regs_b0[sram_q_word[22:20]];
+    wire [31:0] rs2_b1 = regs_b1[sram_q_word[22:20]];
+    wire [31:0] rs2_b2 = regs_b2[sram_q_word[22:20]];
+    wire [31:0] rs2_b3 = regs_b3[sram_q_word[22:20]];
+
+    wire wb_commit = (state == WRITEBACK && !wb_mem_re) || (state == LOAD_WB);
+
+
+    SPIHandler spiHandle (
+      .clk(clk),
+      .sck(sck),
+      .mosi(mosi),
+      .cs_n(cs_n),
+      .rst_n(rst_n),
+      .en_run(en_run),
+      .mem_we(spi_mem_we),
+      .ram_dout(spi_ram_dout),
+      .ram_addr(spi_ram_addr)
+    );
+
+    Controller ctrl (
+      .state(state),
+      .instr(instr),
+      .rs1_dat(rs1_dat),
+      .rs2_dat(rs2_dat),
+      .pc(pc),
+      .mem_dat_in(sram_q_word),
+      .reg_we(ctrl_reg_we),
+      .mem_we(ctrl_mem_we),
+      .mem_re(ctrl_mem_re),
+      .halt(ctrl_halt),
+      .mem_addr(ctrl_mem_addr),
+      .reg_dat(ctrl_reg_dat),
+      .next_pc(ctrl_next_pc)
+    );
+
+`ifdef SYNTH
+    reg [7:0] sram_b0_mem [0:15];
+    reg [7:0] sram_b1_mem [0:15];
+    reg [7:0] sram_b2_mem [0:15];
+    reg [7:0] sram_b3_mem [0:15];
+    reg [7:0] sram_q0_r, sram_q1_r, sram_q2_r, sram_q3_r;
+
+    always @(posedge clk) begin
+        if (!sram_cen[0]) begin
+            if (!sram_gwen[0])
+                sram_b0_mem[sram_addr[3:0]] <= sram_d0;
+            else
+                sram_q0_r <= sram_b0_mem[sram_addr[3:0]];
+        end
+        if (!sram_cen[1]) begin
+            if (!sram_gwen[1])
+                sram_b1_mem[sram_addr[3:0]] <= sram_d1;
+            else
+                sram_q1_r <= sram_b1_mem[sram_addr[3:0]];
+        end
+        if (!sram_cen[2]) begin
+            if (!sram_gwen[2])
+                sram_b2_mem[sram_addr[3:0]] <= sram_d2;
+            else
+                sram_q2_r <= sram_b2_mem[sram_addr[3:0]];
+        end
+        if (!sram_cen[3]) begin
+            if (!sram_gwen[3])
+                sram_b3_mem[sram_addr[3:0]] <= sram_d3;
+            else
+                sram_q3_r <= sram_b3_mem[sram_addr[3:0]];
+        end
+    end
+
+    assign sram_q0 = sram_q0_r;
+    assign sram_q1 = sram_q1_r;
+    assign sram_q2 = sram_q2_r;
+    assign sram_q3 = sram_q3_r;
+`else
+    gf180mcu_ocd_ip_sram__sram256x8m8wm1 sram_b0 (
+      .CLK(clk),
+      .CEN(sram_cen[0]),
+      .GWEN(sram_gwen[0]),
+      .WEN(8'h00),
+      .A(sram_addr),
+      .D(sram_d0),
+      .Q(sram_q0)
+    );
+
+    gf180mcu_ocd_ip_sram__sram256x8m8wm1 sram_b1 (
+      .CLK(clk),
+      .CEN(sram_cen[1]),
+      .GWEN(sram_gwen[1]),
+      .WEN(8'h00),
+      .A(sram_addr),
+      .D(sram_d1),
+      .Q(sram_q1)
+    );
+
+    gf180mcu_ocd_ip_sram__sram256x8m8wm1 sram_b2 (
+      .CLK(clk),
+      .CEN(sram_cen[2]),
+      .GWEN(sram_gwen[2]),
+      .WEN(8'h00),
+      .A(sram_addr),
+      .D(sram_d2),
+      .Q(sram_q2)
+    );
+
+    gf180mcu_ocd_ip_sram__sram256x8m8wm1 sram_b3 (
+      .CLK(clk),
+      .CEN(sram_cen[3]),
+      .GWEN(sram_gwen[3]),
+      .WEN(8'h00),
+      .A(sram_addr),
+      .D(sram_d3),
+      .Q(sram_q3)
+    );
+`endif
+
+    // RAM Write/Reader
+    always @(*) begin
+        sram_cen  = 4'hF;
+        sram_gwen = 4'hF;
+        sram_addr = 8'h00;
+        sram_d0   = 8'h00;
+        sram_d1   = 8'h00;
+        sram_d2   = 8'h00;
+        sram_d3   = 8'h00;
+
+        if (spi_mem_we) begin
+            sram_addr = spi_ram_addr[ADDRw - 1:2];
+            sram_d0   = spi_ram_dout;
+            sram_d1   = spi_ram_dout;
+            sram_d2   = spi_ram_dout;
+            sram_d3   = spi_ram_dout;
+
+            case (spi_ram_addr[1:0])
+                2'b00: begin sram_cen = 4'b1110; sram_gwen = 4'b1110; end
+                2'b01: begin sram_cen = 4'b1101; sram_gwen = 4'b1101; end
+                2'b10: begin sram_cen = 4'b1011; sram_gwen = 4'b1011; end
+                2'b11: begin sram_cen = 4'b0111; sram_gwen = 4'b0111; end
+            endcase
+        end else if (execute_mode && state != HALT) begin
+            sram_cen  = 4'h0;
+            sram_gwen = 4'hF;
+            sram_addr = pc[ADDRw - 1:2];
+
+            if (state == MEM_ACCESS || (state == WRITEBACK && wb_mem_re) || state == LOAD_WB) begin
+                sram_addr = wb_mem_addr;
+            end else if (state == WRITEBACK && |wb_mem_we) begin
+                sram_gwen = ~wb_mem_we;
+                sram_addr = wb_mem_addr;
+                sram_d0   = rs2_dat[7:0];
+                sram_d1   = (wb_mem_we == 4'b0010) ? rs2_dat[7:0] : rs2_dat[15:8];
+                sram_d2   = (wb_mem_we == 4'b1111) ? rs2_dat[23:16] : rs2_dat[7:0];
+                sram_d3   = (wb_mem_we == 4'b1111) ? rs2_dat[31:24] : ((wb_mem_we == 4'b1100) ? rs2_dat[15:8] : rs2_dat[7:0]);
+            end
+        end
+    end
+
+    // Register Banks
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            for (i0 = 1; i0 < 8; i0 = i0 + 1)
+                regs_b0[i0] <= 32'h0;
+        end else if (wb_commit && wb_bank_we[0] && (wb_rd != 3'd0)) begin
+            regs_b0[wb_rd] <= wb_reg_dat;
+        end
+    end
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            for (i1 = 0; i1 < 8; i1 = i1 + 1)
+                regs_b1[i1] <= 32'h0;
+        end else if (wb_commit && wb_bank_we[1]) begin
+            regs_b1[wb_rd] <= wb_reg_dat;
+        end
+    end
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            for (i2 = 0; i2 < 8; i2 = i2 + 1)
+                regs_b2[i2] <= 32'h0;
+        end else if (wb_commit && wb_bank_we[2]) begin
+            regs_b2[wb_rd] <= wb_reg_dat;
+        end
+    end
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            for (i3 = 0; i3 < 8; i3 = i3 + 1)
+                regs_b3[i3] <= 32'h0;
+        end else if (wb_commit && wb_bank_we[3]) begin
+            regs_b3[wb_rd] <= wb_reg_dat;
+        end
+    end
+
+    // Controller Block
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            state       <= FETCH;
+            pc          <= 32'h0;
+            instr       <= 32'h0;
+            rs1_dat     <= 32'h0;
+            rs2_dat     <= 32'h0;
+            wb_bank_we  <= 4'h0;
+            wb_rd       <= 3'd0;
+            wb_mem_re   <= 1'b0;
+            wb_mem_we   <= 4'h0;
+            wb_mem_addr <= {(ADDRw - 2){1'b0}};
+            wb_reg_dat  <= 32'h0;
+        end else if (!execute_mode) begin
+            state      <= FETCH;
+            pc         <= 32'h0;
+            wb_bank_we <= 4'h0;
+            wb_mem_re  <= 1'b0;
+            wb_mem_we  <= 4'h0;
+        end else if (!spi_mem_we) begin
+            case (state)
+                FETCH: begin
+                    state <= DECODE;
+                end
+
+                DECODE: begin
+                    instr <= sram_q_word;
+
+                    case (sram_q_word[19:18])
+                        2'b00: rs1_dat <= rs1_b0;
+                        2'b01: rs1_dat <= rs1_b1;
+                        2'b10: rs1_dat <= rs1_b2;
+                        2'b11: rs1_dat <= rs1_b3;
+                    endcase
+
+                    case (sram_q_word[24:23])
+                        2'b00: rs2_dat <= rs2_b0;
+                        2'b01: rs2_dat <= rs2_b1;
+                        2'b10: rs2_dat <= rs2_b2;
+                        2'b11: rs2_dat <= rs2_b3;
+                    endcase
+
+                    state <= EXECUTE;
+                end
+
+                EXECUTE: begin
+                    if (ctrl_halt) begin
+                        state <= HALT;
+                    end else begin
+                        pc          <= ctrl_next_pc;
+                        wb_bank_we  <= ((ctrl_reg_we || ctrl_mem_re) && (instr[11:7] != 5'd0)) ? (4'b0001 << instr[11:10]) : 4'h0;
+                        wb_rd       <= instr[9:7];
+                        wb_mem_re   <= ctrl_mem_re;
+                        wb_mem_we   <= ctrl_mem_we;
+                        wb_mem_addr <= ctrl_mem_addr;
+                        wb_reg_dat  <= ctrl_reg_dat;
+                        state       <= ctrl_mem_re ? MEM_ACCESS : WRITEBACK;
+                    end
+                end
+
+                MEM_ACCESS: begin
+                    state <= WRITEBACK;
+                end
+
+                WRITEBACK: begin
+                    if (wb_mem_re) begin
+                        wb_reg_dat <= ctrl_reg_dat;
+                        state      <= LOAD_WB;
+                    end else begin
+                        wb_bank_we <= 4'h0;
+                        wb_mem_we  <= 4'h0;
+                        state      <= FETCH;
+                    end
+                end
+
+                LOAD_WB: begin
+                    wb_bank_we <= 4'h0;
+                    wb_mem_re  <= 1'b0;
+                    state      <= FETCH;
+                end
+
+                HALT: begin
+                    state <= HALT;
+                end
+
+                default: begin
+                    state <= HALT;
+                end
+            endcase
+        end
+    end
+
+    assign uo_out  = sram_q0;
+    assign uio_out = 8'b00000000;
+    assign uio_oe  = 8'b00000000;
+
+endmodule`default_nettype none
+`include "defines.vh"
+
+module SPIHandler(
+    input wire clk,
+    input wire sck,
+    input wire mosi,
+    input wire cs_n,
+
+    input wire rst_n,
+    input wire en_run,
+
+    output reg mem_we,
+    output reg [7:0] ram_dout,
+    output reg [ADDRw - 1:0] ram_addr
+);
+
+    reg [6:0] datin;
+    reg [2:0] bit_cnt;
+
+    reg csn1, csn2;
+    reg sck1, sck2, sck_prev;
+    reg mosi1, mosi2;
+    reg run1, run2;
+
+    // SCK/CLK sync
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            csn1     <= 1'b1;
+            csn2     <= 1'b1;
+            sck1     <= 1'b0;
+            sck2     <= 1'b0;
+            sck_prev <= 1'b0;
+            mosi1    <= 1'b0;
+            mosi2    <= 1'b0;
+            run1     <= 1'b0;
+            run2     <= 1'b0;
+        end else begin
+            csn1 <= cs_n; csn2 <= csn1;
+            sck1 <= sck; sck2 <= sck1; sck_prev <= sck2;
+            mosi1 <= mosi; mosi2 <= mosi1;
+            run1 <= en_run; run2 <= run1;
+        end
+    end
+
+    wire pos_sck   = sck2 & ~sck_prev; // posedge for sck
+    wire csn_act   = ~csn2;            // is csn in action
+    wire exec_mode = csn2 & run2;      // execute mode when cs_n high and en_run high
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            mem_we   <= 1'b0;
+            datin    <= 7'h00;
+            ram_addr <= {ADDRw{1'b0}};
+            ram_dout <= 8'h00;
+            bit_cnt  <= 3'd0;
+        end else begin
+            if (mem_we)
+                ram_addr <= ram_addr + {{(ADDRw - 1){1'b0}}, 1'b1};
+
+            mem_we <= 1'b0;
+
+            if (csn_act && !exec_mode) begin
+                if (pos_sck) begin
+                    datin <= {datin[5:0], mosi2};
+
+                    if (bit_cnt == 3'd7) begin
+                        mem_we   <= 1'b1;
+                        ram_dout <= {datin[6:0], mosi2};
+                        bit_cnt  <= 3'd0;
+                    end else begin
+                        bit_cnt <= bit_cnt + 3'd1;
+                    end
+                end
+            end else begin
+                bit_cnt <= 3'd0;
+            end
+        end
+    end
+
+endmodule/*
+ *
+ * Copyright 2025 Open Circuit Design, LLC
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * Based on work done by the GlobalFoundries PDK Authors.
+ * Original copyright notice is below.
+ *
+ * Currently, this is a copy of gf180mcu_fd_ip_sram__sram512x8m8wm1.
+ * Timing (in the "specify" blocks) needs to be revised for the
+ * 3.3V version.
+ *
+ * Project:             018 3.3V SRAM
+ * Author:              Open Circuit Design, LLC
+ * Data Created:        November 18, 2025
+ * Revision:		0.0
+ *
+ * Description:         gf180mcu_ocd_ip_sram__sram512x8m8wm1 Simulation Model
+ */
+
+/*
+ * $Id: $
+ * Copyright 2022 GlobalFoundries PDK Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http:www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * Project:             018 5VGREEN SRAM
+ * Author:              GlobalFoundries PDK Authors
+ * Data Created:        05-06-2014
+ * Revision:		0.0
+ *
+ * Description:         gf180mcu_fd_ip_sram__sram512x8m8wm1 Simulation Model
+ */
+
+(* blackbox *)
+module gf180mcu_ocd_ip_sram__sram256x8m8wm1 (
+  input           CLK,
+  input           CEN,    //Chip Enable Negative
+  input           GWEN,   //Global Write Enable Negative
+  input   [7:0]   WEN,    //Write Enable Negative
+  input   [7:0]   A,
+  input   [7:0]   D,
+  output  [7:0]   Q
+);
+endmodule
