@@ -29,6 +29,7 @@ if {[info exists ::env(PDN_VOFFSET)]} {
     set v_offset $::env(FP_PDN_VOFFSET)
 }
 
+# Resolve macro halos safely
 set h_halo 2.0
 if {[info exists ::env(PDN_HORIZONTAL_HALO)]} {
     set h_halo $::env(PDN_HORIZONTAL_HALO)
