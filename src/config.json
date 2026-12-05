@@ -27,10 +27,10 @@
   "DIODE_PADDING": 2,
 
   "PDN_CFG": "dir::pdn_cfg.tcl",
-  "FP_MACRO_HORIZONTAL_HALO": 15,
-  "FP_MACRO_VERTICAL_HALO": 15,
-  "PDN_HORIZONTAL_HALO": 15,
-  "PDN_VERTICAL_HALO": 15,
+  "FP_MACRO_HORIZONTAL_HALO": 8,
+  "FP_MACRO_VERTICAL_HALO": 14,
+  "PDN_HORIZONTAL_HALO": 10,
+  "PDN_VERTICAL_HALO": 10,
 
   "PDN_MACRO_CONNECTIONS": [
     "sram_b0 VPWR VGND VDD VSS",
@@ -63,19 +63,19 @@
       },
       "instances": {
         "sram_b0": {
-          "location": [20, 20],
+          "location": [40, 40],
           "orientation": "N"
         },
         "sram_b1": {
-          "location": [900, 20],
+          "location": [740, 40],
           "orientation": "N"
         },
         "sram_b2": {
-          "location": [20, 600],
+          "location": [40, 460],
           "orientation": "N"
         },
         "sram_b3": {
-          "location": [900, 600],
+          "location": [740, 460],
           "orientation": "N"
         }
       }
