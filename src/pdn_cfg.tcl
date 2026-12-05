@@ -33,7 +33,7 @@ define_pdn_grid \
     -name macro_grid \
     -starts_with POWER \
     -halo "$::env(FP_PDN_HORIZONTAL_HALO) $::env(FP_PDN_VERTICAL_HALO)" \
-    -obstruct
+    -obstructions {Metal4}
 
 add_pdn_connect \
     -grid macro_grid \
