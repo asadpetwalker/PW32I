@@ -30,6 +30,7 @@ if { $::env(FP_PDN_ENABLE_RAILS) == 1 } {
 
 define_pdn_grid \
     -macro \
+    -default \
     -name macro_grid \
     -starts_with POWER \
     -halo "$::env(FP_PDN_HORIZONTAL_HALO) $::env(FP_PDN_VERTICAL_HALO)" \
