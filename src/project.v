@@ -38,7 +38,7 @@ module tt_um_pw32i (
     wire [7:0]  sram_q0, sram_q1, sram_q2, sram_q3;
     wire [31:0] sram_q_word = {sram_q3, sram_q2, sram_q1, sram_q0};
 
-    // Registers (4 banks of 8 x 32 bits = 32 registers)
+    // Registers
     reg  [31:0] regs_b0 [0:7];
     reg  [31:0] regs_b1 [0:7];
     reg  [31:0] regs_b2 [0:7];
@@ -57,9 +57,6 @@ module tt_um_pw32i (
     reg  [3:0]           wb_mem_we;
     reg  [(ADDRw - 3):0] wb_mem_addr;
     reg  [31:0]          wb_reg_dat;
-
-    reg  [7:0]           uio_out_reg;
-    reg  [7:0]           uio_oe_reg;
 
     wire                  ctrl_reg_we;
     wire [3:0]            ctrl_mem_we;
@@ -81,7 +78,6 @@ module tt_um_pw32i (
 
     wire wb_commit = (state == WRITEBACK && !wb_mem_re) || (state == LOAD_WB);
 
-    wire _unused = &{ena, uio_in, ui_in[7:4], 1'b0};
 
     SPIHandler spiHandle (
       .clk(clk),
@@ -232,10 +228,10 @@ module tt_um_pw32i (
         end
     end
 
-    // Register Banks (Native Async Reset mapped directly to dffrnq)
+    // Register Banks
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            for (i0 = 0; i0 < 8; i0 = i0 + 1)
+            for (i0 = 1; i0 < 8; i0 = i0 + 1)
                 regs_b0[i0] <= 32'h0;
         end else if (wb_commit && wb_bank_we[0] && (wb_rd != 3'd0)) begin
             regs_b0[wb_rd] <= wb_reg_dat;
@@ -283,20 +279,13 @@ module tt_um_pw32i (
             wb_mem_we   <= 4'h0;
             wb_mem_addr <= {(ADDRw - 2){1'b0}};
             wb_reg_dat  <= 32'h0;
-            uio_out_reg <= 8'h00;
-            uio_oe_reg  <= 8'h00;
         end else if (!execute_mode) begin
-            state       <= FETCH;
-            pc          <= 32'h0;
-            wb_bank_we  <= 4'h0;
-            wb_mem_re   <= 1'b0;
-            wb_mem_we   <= 4'h0;
-            uio_out_reg <= 8'h00;
-            uio_oe_reg  <= 8'h00;
+            state      <= FETCH;
+            pc         <= 32'h0;
+            wb_bank_we <= 4'h0;
+            wb_mem_re  <= 1'b0;
+            wb_mem_we  <= 4'h0;
         end else if (!spi_mem_we) begin
-            uio_out_reg <= pc[9:2];           
-            uio_oe_reg  <= {5'b00000, state};  
-
             case (state)
                 FETCH: begin
                     state <= DECODE;
@@ -370,7 +359,7 @@ module tt_um_pw32i (
     end
 
     assign uo_out  = sram_q0;
-    assign uio_out = uio_out_reg;
-    assign uio_oe  = uio_oe_reg;
+    assign uio_out = 8'b00000000;
+    assign uio_oe  = 8'b00000000;
 
 endmodule
