@@ -1,7 +1,6 @@
 source $::env(SCRIPTS_DIR)/openroad/common/set_global_connections.tcl
 set_global_connections
 
-# --- 标准单元网格 ---
 define_pdn_grid -name stdcell_grid -starts_with POWER \
     -voltage_domain CORE -pins $::env(FP_PDN_VERTICAL_LAYER)
 

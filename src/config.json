@@ -4,8 +4,7 @@
   "VERILOG_FILES": [
     "dir::project.v",
     "dir::controller.v",
-    "dir::spi_handler.v",
-    "dir::sram_bb.v"
+    "dir::spi_handler.v"
   ],
   "VERILOG_INCLUDE_DIRS": ["dir::."],
 

@@ -17,11 +17,6 @@ module tt_um_pw32i (
     input  wire       rst_n
 );
 
-    // -----------------------------------------------------------------
-    // Keep unused top-level ports alive so Yosys does not prune them.
-    // &{1'b0, a, b, 1'b0} is always 0, but it reads every signal so
-    // they survive opt_clean. This is the standard Tiny Tapeout trick.
-    // -----------------------------------------------------------------
     (* keep *) wire _unused_ok = &{1'b0, ui_in[7:4], uio_in, ena, 1'b0};
 
     wire cs_n = ui_in[0];
@@ -126,42 +121,24 @@ module tt_um_pw32i (
     assign sram_q2 = sram_q2_r;
     assign sram_q3 = sram_q3_r;
 `else
-    // -----------------------------------------------------------------
-    // Power pins on the SRAM macro MUST be connected to VPWR/VGND in
-    // the netlist, otherwise LVS reports "unmatched pins" because the
-    // layout connects them (via PDN_MACRO_CONNECTIONS) but the
-    // schematic leaves them floating.
-    // -----------------------------------------------------------------
     gf180mcu_ocd_ip_sram__sram256x8m8wm1 sram_b0 (
       .CLK(clk), .CEN(sram_cen[0]), .GWEN(sram_gwen[0]),
       .WEN(8'h00), .A(sram_addr), .D(sram_d0), .Q(sram_q0)
-`ifdef USE_POWER_PINS
-      , .VDD(VPWR), .VSS(VGND)
-`endif
     );
 
     gf180mcu_ocd_ip_sram__sram256x8m8wm1 sram_b1 (
       .CLK(clk), .CEN(sram_cen[1]), .GWEN(sram_gwen[1]),
       .WEN(8'h00), .A(sram_addr), .D(sram_d1), .Q(sram_q1)
-`ifdef USE_POWER_PINS
-      , .VDD(VPWR), .VSS(VGND)
-`endif
     );
 
     gf180mcu_ocd_ip_sram__sram256x8m8wm1 sram_b2 (
       .CLK(clk), .CEN(sram_cen[2]), .GWEN(sram_gwen[2]),
       .WEN(8'h00), .A(sram_addr), .D(sram_d2), .Q(sram_q2)
-`ifdef USE_POWER_PINS
-      , .VDD(VPWR), .VSS(VGND)
-`endif
     );
 
     gf180mcu_ocd_ip_sram__sram256x8m8wm1 sram_b3 (
       .CLK(clk), .CEN(sram_cen[3]), .GWEN(sram_gwen[3]),
       .WEN(8'h00), .A(sram_addr), .D(sram_d3), .Q(sram_q3)
-`ifdef USE_POWER_PINS
-      , .VDD(VPWR), .VSS(VGND)
-`endif
     );
 `endif
 
