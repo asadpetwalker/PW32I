@@ -15,10 +15,6 @@ module tt_um_pw32i (
     input  wire       ena,
     input  wire       clk,
     input  wire       rst_n
-`ifdef USE_POWER_PINS
-    , inout wire VPWR
-    , inout wire VGND
-`endif
 );
 
     // -----------------------------------------------------------------

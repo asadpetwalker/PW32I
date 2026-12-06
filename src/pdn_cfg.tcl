@@ -1,40 +1,53 @@
-source $::env(SCRIPTS_DIR)/openroad/common/set_global_connections.tcl
-set_global_connections
+define_pdn_grid \
+    -name sram_macro_grid \
+    -macro \
+    -instances {sram_b0 sram_b1 sram_b2 sram_b3} \
+    -starts_with POWER \
+    -voltage_domains {CORE}
+
+add_pdn_connect \
+    -grid sram_macro_grid \
+    -layers {Metal4 Metal5}
+
+add_pdn_connect \
+    -grid sram_macro_grid \
+    -layers {Metal5 TopMetal1}
 
 define_pdn_grid \
     -name stdcell_grid \
     -starts_with POWER \
-    -voltage_domain CORE \
-    -pins $::env(FP_PDN_VERTICAL_LAYER)
+    -voltage_domains {CORE}
 
 add_pdn_stripe \
     -grid stdcell_grid \
-    -layer $::env(FP_PDN_VERTICAL_LAYER) \
-    -width $::env(FP_PDN_VWIDTH) \
-    -pitch $::env(FP_PDN_VPITCH) \
-    -offset $::env(FP_PDN_VOFFSET) \
-    -starts_with POWER \
-    -extend_to_boundary
+    -layer Metal1 \
+    -width 0.17 \
+    -pitch 1.8 \
+    -offset 0 \
+    -followpins
 
-if { $::env(FP_PDN_ENABLE_RAILS) == 1 } {
-    add_pdn_stripe \
-        -grid stdcell_grid \
-        -layer $::env(FP_PDN_RAIL_LAYER) \
-        -width $::env(FP_PDN_RAIL_WIDTH) \
-        -followpins
+add_pdn_stripe \
+    -grid stdcell_grid \
+    -layer Metal4 \
+    -width 0.48 \
+    -pitch 30 \
+    -offset 15
 
-    add_pdn_connect \
-        -grid stdcell_grid \
-        -layers "$::env(FP_PDN_RAIL_LAYER) $::env(FP_PDN_VERTICAL_LAYER)"
-}
-
-define_pdn_grid \
-    -macro \
-    -default \
-    -name macro_grid \
-    -starts_with POWER \
-    -halo "$::env(FP_PDN_HORIZONTAL_HALO) $::env(FP_PDN_VERTICAL_HALO)"
+add_pdn_stripe \
+    -grid stdcell_grid \
+    -layer Metal5 \
+    -width 0.48 \
+    -pitch 30 \
+    -offset 15
 
 add_pdn_connect \
-    -grid macro_grid \
-    -layers "Metal3 $::env(FP_PDN_VERTICAL_LAYER)"
+    -grid stdcell_grid \
+    -layers {Metal1 Metal4}
+
+add_pdn_connect \
+    -grid stdcell_grid \
+    -layers {Metal4 Metal5}
+
+add_pdn_connect \
+    -grid sram_macro_grid \
+    -layers {Metal4 Metal4}
