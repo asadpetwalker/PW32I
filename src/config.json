@@ -1,26 +1,29 @@
 {
   "DESIGN_NAME": "tt_um_pw32i",
+
   "VERILOG_FILES": [
-    "dir::src/project.v",
-    "dir::src/controller.v",
-    "dir::src/spi_handler.v",
-    "dir::src/sram_bb.v"
+    "dir::project.v",
+    "dir::controller.v",
+    "dir::spi_handler.v",
+    "dir::sram_bb.v"
   ],
+  "VERILOG_INCLUDE_DIRS": ["dir::."],
+
   "CLOCK_PORT": "clk",
   "CLOCK_PERIOD": 20,
 
   "FP_SIZING": "absolute",
   "DIE_AREA": "0 0 1041 644",
 
-  "FP_PDN_CFG": "dir::src/pdn_cfg.tcl",
+  "PDN_CFG": "dir::pdn_cfg.tcl",
 
   "MACROS": {
     "gf180mcu_ocd_ip_sram__sram256x8m8wm1": {
-      "gds": ["dir::src/sram/gf180mcu_ocd_ip_sram__sram256x8m8wm1.gds"],
-      "lef": ["dir::src/sram/gf180mcu_ocd_ip_sram__sram256x8m8wm1.lef"],
-      "nl":  ["dir::src/sram_bb.v"],
+      "gds": ["dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1.gds"],
+      "lef": ["dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1.lef"],
+      "nl":  ["dir::sram_bb.v"],
       "lib": {
-        "*": ["dir::src/sram/gf180mcu_ocd_ip_sram__sram256x8m8wm1.lib"]
+        "*": ["dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1__tt_025C_3v30.lib"]
       }
     }
   },
@@ -35,16 +38,17 @@
   "PL_TARGET_DENSITY_PCT": 60,
   "RUN_LINTER": 1,
   "LINTER_INCLUDE_PDK_MODELS": 1,
+
   "DESIGN_REPAIR_BUFFER_OUTPUT_PORTS": 0,
   "TOP_MARGIN_MULT": 1,
   "BOTTOM_MARGIN_MULT": 1,
   "LEFT_MARGIN_MULT": 6,
   "RIGHT_MARGIN_MULT": 6,
   "GRT_ALLOW_CONGESTION": 1,
-  "FP_IO_HLENGTH": 2,
-  "FP_IO_VLENGTH": 2,
+  "IO_PIN_H_LENGTH": 2,
+  "IO_PIN_V_LENGTH": 2,
   "RUN_CTS": 1,
-  "FP_PDN_MULTILAYER": 0,
+  "PDN_MULTILAYER": 0,
   "MAGIC_DEF_LABELS": 0,
   "MAGIC_WRITE_LEF_PINONLY": 1,
   "RUN_KLAYOUT_XOR": 0,
