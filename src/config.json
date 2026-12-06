@@ -3,94 +3,63 @@
   "GPL_CELL_PADDING": 1,
   "DPL_CELL_PADDING": 1,
   "GRT_MACRO_EXTENSION": 2,
-  "GRT_LAYER_ADJUSTMENTS": [
-    0.0,
-    0.05,
-    0.05,
-    0.99,
-    0.0
-  ],
+  "GRT_LAYER_ADJUSTMENTS": [0.0, 0.05, 0.05, 0.99, 0.0],
   "GRT_ALLOW_CONGESTION": 1,
   "CLOCK_PERIOD": 50,
+
   "SYNTH_STRATEGY": "AREA 0",
   "SYNTH_MAX_FANOUT": 12,
+  "SYNTH_KEEP_MODULES": ["tt_um_pw32i"],
+  "SYNTH_USE_PG_PINS_DEFINES": "USE_POWER_PINS",
+
   "PL_ROUTABILITY_DRIVEN": true,
   "PL_TIME_DRIVEN": true,
   "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
   "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
+
   "RUN_LINTER": 1,
   "LINTER_INCLUDE_PDK_MODELS": 1,
+
   "CLOCK_PORT": "clk",
+
   "GRT_REPAIR_ANTENNAS": 1,
   "GRT_ANTENNA_REPAIR_ITERS": 15,
   "GRT_ANTENNA_REPAIR_MARGIN": 30,
   "DIODE_ON_PORTS": "in",
   "DIODE_PADDING": 2,
+
   "PDN_CFG": "dir::pdn_cfg.tcl",
-  "FP_MACRO_HORIZONTAL_HALO": 8,
-  "FP_MACRO_VERTICAL_HALO": 14,
-  "PDN_HORIZONTAL_HALO": 2,
-  "PDN_VERTICAL_HALO": 10,
+  "FP_MACRO_HORIZONTAL_HALO": 20,
+  "FP_MACRO_VERTICAL_HALO": 20,
+  "PDN_HORIZONTAL_HALO": 20,
+  "PDN_VERTICAL_HALO": 20,
+
   "PDN_MACRO_CONNECTIONS": [
     "sram_b0 VPWR VGND VDD VSS",
     "sram_b1 VPWR VGND VDD VSS",
     "sram_b2 VPWR VGND VDD VSS",
     "sram_b3 VPWR VGND VDD VSS"
   ],
+
   "MACROS": {
     "gf180mcu_ocd_ip_sram__sram256x8m8wm1": {
-      "gds": [
-        "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1.gds"
-      ],
-      "lef": [
-        "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1.lef"
-      ],
-      "vh": [
-        "dir::sram_bb.v"
-      ],
+      "gds": ["dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1.gds"],
+      "lef": ["dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1.lef"],
+      "vh":  ["dir::sram_bb.v"],
       "lib": {
-        "*_tt_025C_3v30": [
-          "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1__tt_025C_3v30.lib"
-        ],
-        "*_ss_125C_3v00": [
-          "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1__ss_125C_3v00.lib"
-        ],
-        "*_ff_n40C_3v60": [
-          "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1__ff_n40C_3v60.lib"
-        ]
+        "*_tt_025C_3v30": ["dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1__tt_025C_3v30.lib"],
+        "*_ss_125C_3v00": ["dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1__ss_125C_3v00.lib"],
+        "*_ff_n40C_3v60": ["dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1__ff_n40C_3v60.lib"]
       },
       "instances": {
-        "sram_b0": {
-          "location": [
-            40,
-            30
-          ],
-          "orientation": "N"
-        },
-        "sram_b1": {
-          "location": [
-            740,
-            30
-          ],
-          "orientation": "N"
-        },
-        "sram_b2": {
-          "location": [
-            40,
-            486
-          ],
-          "orientation": "N"
-        },
-        "sram_b3": {
-          "location": [
-            740,
-            486
-          ],
-          "orientation": "N"
-        }
+        "sram_b0": { "location": [40, 40],   "orientation": "N" },
+        "sram_b1": { "location": [740, 40],  "orientation": "N" },
+        "sram_b2": { "location": [40, 460],  "orientation": "N" },
+        "sram_b3": { "location": [740, 460], "orientation": "N" }
       }
     }
   },
+
   "RUN_KLAYOUT_XOR": 0,
   "RUN_KLAYOUT_DRC": 0,
   "DESIGN_REPAIR_BUFFER_OUTPUT_PORTS": 0,
@@ -101,7 +70,10 @@
   "FP_SIZING": "absolute",
   "IO_PIN_H_LENGTH": 2,
   "IO_PIN_V_LENGTH": 2,
-  "PDN_VPITCH": 38.87,
+  "FP_PDN_VPITCH": 38.87,
+  "FP_PDN_VOFFSET": 5,
+  "FP_PDN_HOFFSET": 5,
+  "FP_PDN_VERTICAL_LAYER": "Metal4",
   "RUN_CTS": 1,
   "PDN_MULTILAYER": 0,
   "MAGIC_DEF_LABELS": 0,
