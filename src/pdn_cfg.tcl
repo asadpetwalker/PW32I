@@ -29,11 +29,12 @@ define_pdn_grid -name sram_macro_grid -macro \
 
 add_pdn_stripe -grid sram_macro_grid \
     -layer Metal2 -width 1.0 -pitch 10.0 -offset 2.0 \
-    -nets "VSS" -starts_with POWER
+    -nets "VGND" -starts_with POWER
 
+# VDD maps to global power net VPWR
 add_pdn_stripe -grid sram_macro_grid \
     -layer Metal3 -width 1.0 -pitch 10.0 -offset 3.0 \
-    -nets "VDD" -starts_with POWER
+    -nets "VPWR" -starts_with POWER
 
 add_pdn_connect -grid sram_macro_grid -layers "Metal2 Metal3"
 add_pdn_connect -grid sram_macro_grid -layers "Metal3 Metal4"
