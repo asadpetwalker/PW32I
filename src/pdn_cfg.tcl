@@ -13,7 +13,9 @@ add_pdn_stripe \
     -width $::env(FP_PDN_VWIDTH) \
     -pitch $::env(FP_PDN_VPITCH) \
     -offset $::env(FP_PDN_VOFFSET) \
-    -starts_with POWER
+    -spacing $::env(FP_PDN_VSPACING) \
+    -starts_with POWER \
+    -extend_to_boundary
 
 if { $::env(FP_PDN_ENABLE_RAILS) == 1 } {
     add_pdn_stripe \
@@ -33,7 +35,6 @@ define_pdn_grid \
     -name macro_grid \
     -starts_with POWER \
     -halo "$::env(FP_PDN_HORIZONTAL_HALO) $::env(FP_PDN_VERTICAL_HALO)"
-
 
 add_pdn_connect \
     -grid macro_grid \
