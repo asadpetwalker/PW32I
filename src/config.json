@@ -1,20 +1,18 @@
 {
-  "PL_TARGET_DENSITY_PCT": 90,
+  "PL_TARGET_DENSITY_PCT": 60,
   "GPL_CELL_PADDING": 1,
   "DPL_CELL_PADDING": 1,
-  "PL_MAX_DISPLACEMENT_X": 600,
-  "PL_MAX_DISPLACEMENT_Y": 250,
   "GRT_MACRO_EXTENSION": 2,
   "GRT_LAYER_ADJUSTMENTS": [0.0, 0.05, 0.05, 0.75, 0.0],
   "GRT_ALLOW_CONGESTION": 1,
   "CLOCK_PERIOD": 50,
 
-  "SYNTH_STRATEGY": "AREA 3",
+  "SYNTH_STRATEGY": "AREA 0",
   "SYNTH_MAX_FANOUT": 12,
   "PL_ROUTABILITY_DRIVEN": true,
   "PL_TIME_DRIVEN": true,
 
-  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.05,
+  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
   "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
 
   "RUN_LINTER": 1,
@@ -29,8 +27,8 @@
   "DIODE_PADDING": 2,
 
   "PDN_CFG": "dir::pdn_cfg.tcl",
-  "FP_MACRO_HORIZONTAL_HALO": 4,
-  "FP_MACRO_VERTICAL_HALO": 8,
+  "FP_MACRO_HORIZONTAL_HALO": 8,
+  "FP_MACRO_VERTICAL_HALO": 14,
   "PDN_HORIZONTAL_HALO": 2,
   "PDN_VERTICAL_HALO": 10,
 
@@ -42,42 +40,42 @@
   ],
 
   "MACROS": {
-    "gf180mcu_ocd_ip_sram__sram64x8m8wm1": {
+    "gf180mcu_ocd_ip_sram__sram256x8m8wm1": {
       "gds": [
-        "dir::sram/cells/gf180mcu_ocd_ip_sram__sram64x8m8wm1/gf180mcu_ocd_ip_sram__sram64x8m8wm1.gds"
+        "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1.gds"
       ],
       "lef": [
-        "dir::sram/cells/gf180mcu_ocd_ip_sram__sram64x8m8wm1/gf180mcu_ocd_ip_sram__sram64x8m8wm1.lef"
+        "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1.lef"
       ],
       "vh": [
         "dir::sram_bb.v"
       ],
       "lib": {
         "*_tt_025C_3v30": [
-          "dir::sram/cells/gf180mcu_ocd_ip_sram__sram64x8m8wm1/gf180mcu_ocd_ip_sram__sram64x8m8wm1__tt_025C_3v30.lib"
+          "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1__tt_025C_3v30.lib"
         ],
         "*_ss_125C_3v00": [
-          "dir::sram/cells/gf180mcu_ocd_ip_sram__sram64x8m8wm1/gf180mcu_ocd_ip_sram__sram64x8m8wm1__ss_125C_3v00.lib"
+          "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1__ss_125C_3v00.lib"
         ],
         "*_ff_n40C_3v60": [
-          "dir::sram/cells/gf180mcu_ocd_ip_sram__sram64x8m8wm1/gf180mcu_ocd_ip_sram__sram64x8m8wm1__ff_n40C_3v60.lib"
+          "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1__ff_n40C_3v60.lib"
         ]
       },
       "instances": {
         "sram_b0": {
-          "location": [40, 10],
+          "location": [40, 40],
           "orientation": "N"
         },
         "sram_b1": {
-          "location": [390, 10],
-          "orientation": "N"
-        },
-        "sram_b2": {
-          "location": [745, 10],
+          "location": [680, 40],
           "orientation": "N"
         },
         "sram_b3": {
-          "location": [1100, 10],
+          "location": [680, 460],
+          "orientation": "N"
+        },
+        "sram_b2": {
+          "location": [40, 460],
           "orientation": "N"
         }
       }

@@ -1,6 +1,6 @@
 /*
- * Copyright (c) 2024 Asad Patwekar
- * SPDX-License-Identifier: Apache-2.0
+- Copyright (c) 2024 Asad Patwekar
+- SPDX-License-Identifier: Apache-2.0
  */
 
 `default_nettype none
@@ -30,18 +30,20 @@ module tt_um_pw32i (
     wire [ADDRw - 1:0] spi_ram_addr;
 
     // SRAM signals
-    reg  [3:0]           sram_cen;
-    reg  [3:0]           sram_gwen;
-    reg  [(ADDRw - 3):0] sram_addr;
-    reg  [7:0]           sram_d0, sram_d1, sram_d2, sram_d3;
+    reg  [3:0] sram_cen;
+    reg  [3:0] sram_gwen;
+    reg  [7:0] sram_addr;
+    reg  [7:0] sram_d0, sram_d1, sram_d2, sram_d3;
 
     wire [7:0]  sram_q0, sram_q1, sram_q2, sram_q3;
     wire [31:0] sram_q_word = {sram_q3, sram_q2, sram_q1, sram_q0};
 
-    // Registers (RV32E: x0..x15)
+    // Registers
     reg  [31:0] regs_b0 [0:7];
     reg  [31:0] regs_b1 [0:7];
-    integer i0, i1;
+    reg  [31:0] regs_b2 [0:7];
+    reg  [31:0] regs_b3 [0:7];
+    integer i0, i1, i2, i3;
 
     reg  [2:0]  state;
     reg  [31:0] pc;
@@ -49,7 +51,7 @@ module tt_um_pw32i (
     reg  [31:0] rs1_dat;
     reg  [31:0] rs2_dat;
 
-    reg  [1:0]           wb_bank_we;
+    reg  [3:0]           wb_bank_we;
     reg  [2:0]           wb_rd;
     reg                  wb_mem_re;
     reg  [3:0]           wb_mem_we;
@@ -66,11 +68,16 @@ module tt_um_pw32i (
 
     wire [31:0] rs1_b0 = (sram_q_word[17:15] == 3'd0) ? 32'h0 : regs_b0[sram_q_word[17:15]];
     wire [31:0] rs1_b1 = regs_b1[sram_q_word[17:15]];
+    wire [31:0] rs1_b2 = regs_b2[sram_q_word[17:15]];
+    wire [31:0] rs1_b3 = regs_b3[sram_q_word[17:15]];
 
     wire [31:0] rs2_b0 = (sram_q_word[22:20] == 3'd0) ? 32'h0 : regs_b0[sram_q_word[22:20]];
     wire [31:0] rs2_b1 = regs_b1[sram_q_word[22:20]];
+    wire [31:0] rs2_b2 = regs_b2[sram_q_word[22:20]];
+    wire [31:0] rs2_b3 = regs_b3[sram_q_word[22:20]];
 
     wire wb_commit = (state == WRITEBACK && !wb_mem_re) || (state == LOAD_WB);
+
 
     SPIHandler spiHandle (
       .clk(clk),
@@ -139,7 +146,7 @@ module tt_um_pw32i (
     assign sram_q2 = sram_q2_r;
     assign sram_q3 = sram_q3_r;
 `else
-    gf180mcu_ocd_ip_sram__sram64x8m8wm1 sram_b0 (
+    gf180mcu_ocd_ip_sram__sram256x8m8wm1 sram_b0 (
       .CLK(clk),
       .CEN(sram_cen[0]),
       .GWEN(sram_gwen[0]),
@@ -149,7 +156,7 @@ module tt_um_pw32i (
       .Q(sram_q0)
     );
 
-    gf180mcu_ocd_ip_sram__sram64x8m8wm1 sram_b1 (
+    gf180mcu_ocd_ip_sram__sram256x8m8wm1 sram_b1 (
       .CLK(clk),
       .CEN(sram_cen[1]),
       .GWEN(sram_gwen[1]),
@@ -159,7 +166,7 @@ module tt_um_pw32i (
       .Q(sram_q1)
     );
 
-    gf180mcu_ocd_ip_sram__sram64x8m8wm1 sram_b2 (
+    gf180mcu_ocd_ip_sram__sram256x8m8wm1 sram_b2 (
       .CLK(clk),
       .CEN(sram_cen[2]),
       .GWEN(sram_gwen[2]),
@@ -169,7 +176,7 @@ module tt_um_pw32i (
       .Q(sram_q2)
     );
 
-    gf180mcu_ocd_ip_sram__sram64x8m8wm1 sram_b3 (
+    gf180mcu_ocd_ip_sram__sram256x8m8wm1 sram_b3 (
       .CLK(clk),
       .CEN(sram_cen[3]),
       .GWEN(sram_gwen[3]),
@@ -184,7 +191,7 @@ module tt_um_pw32i (
     always @(*) begin
         sram_cen  = 4'hF;
         sram_gwen = 4'hF;
-        sram_addr = {(ADDRw - 2){1'b0}};
+        sram_addr = 8'h00;
         sram_d0   = 8'h00;
         sram_d1   = 8'h00;
         sram_d2   = 8'h00;
@@ -221,7 +228,7 @@ module tt_um_pw32i (
         end
     end
 
-    // Register Banks (x0..x15)
+    // Register Banks
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             for (i0 = 1; i0 < 8; i0 = i0 + 1)
@@ -240,6 +247,24 @@ module tt_um_pw32i (
         end
     end
 
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            for (i2 = 0; i2 < 8; i2 = i2 + 1)
+                regs_b2[i2] <= 32'h0;
+        end else if (wb_commit && wb_bank_we[2]) begin
+            regs_b2[wb_rd] <= wb_reg_dat;
+        end
+    end
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            for (i3 = 0; i3 < 8; i3 = i3 + 1)
+                regs_b3[i3] <= 32'h0;
+        end else if (wb_commit && wb_bank_we[3]) begin
+            regs_b3[wb_rd] <= wb_reg_dat;
+        end
+    end
+
     // Controller Block
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -248,7 +273,7 @@ module tt_um_pw32i (
             instr       <= 32'h0;
             rs1_dat     <= 32'h0;
             rs2_dat     <= 32'h0;
-            wb_bank_we  <= 2'h0;
+            wb_bank_we  <= 4'h0;
             wb_rd       <= 3'd0;
             wb_mem_re   <= 1'b0;
             wb_mem_we   <= 4'h0;
@@ -257,7 +282,7 @@ module tt_um_pw32i (
         end else if (!execute_mode) begin
             state      <= FETCH;
             pc         <= 32'h0;
-            wb_bank_we <= 2'h0;
+            wb_bank_we <= 4'h0;
             wb_mem_re  <= 1'b0;
             wb_mem_we  <= 4'h0;
         end else if (!spi_mem_we) begin
@@ -267,10 +292,23 @@ module tt_um_pw32i (
                 end
 
                 DECODE: begin
-                    instr   <= sram_q_word;
-                    rs1_dat <= sram_q_word[18] ? rs1_b1 : rs1_b0;
-                    rs2_dat <= sram_q_word[23] ? rs2_b1 : rs2_b0;
-                    state   <= EXECUTE;
+                    instr <= sram_q_word;
+
+                    case (sram_q_word[19:18])
+                        2'b00: rs1_dat <= rs1_b0;
+                        2'b01: rs1_dat <= rs1_b1;
+                        2'b10: rs1_dat <= rs1_b2;
+                        2'b11: rs1_dat <= rs1_b3;
+                    endcase
+
+                    case (sram_q_word[24:23])
+                        2'b00: rs2_dat <= rs2_b0;
+                        2'b01: rs2_dat <= rs2_b1;
+                        2'b10: rs2_dat <= rs2_b2;
+                        2'b11: rs2_dat <= rs2_b3;
+                    endcase
+
+                    state <= EXECUTE;
                 end
 
                 EXECUTE: begin
@@ -278,9 +316,7 @@ module tt_um_pw32i (
                         state <= HALT;
                     end else begin
                         pc          <= ctrl_next_pc;
-                        wb_bank_we  <= ((ctrl_reg_we || ctrl_mem_re) && !instr[11] && (instr[10:7] != 4'd0))
-                                       ? (instr[10] ? 2'b10 : 2'b01)
-                                       : 2'b00;
+                        wb_bank_we  <= ((ctrl_reg_we || ctrl_mem_re) && (instr[11:7] != 5'd0)) ? (4'b0001 << instr[11:10]) : 4'h0;
                         wb_rd       <= instr[9:7];
                         wb_mem_re   <= ctrl_mem_re;
                         wb_mem_we   <= ctrl_mem_we;
@@ -299,14 +335,14 @@ module tt_um_pw32i (
                         wb_reg_dat <= ctrl_reg_dat;
                         state      <= LOAD_WB;
                     end else begin
-                        wb_bank_we <= 2'h0;
+                        wb_bank_we <= 4'h0;
                         wb_mem_we  <= 4'h0;
                         state      <= FETCH;
                     end
                 end
 
                 LOAD_WB: begin
-                    wb_bank_we <= 2'h0;
+                    wb_bank_we <= 4'h0;
                     wb_mem_re  <= 1'b0;
                     state      <= FETCH;
                 end
