@@ -1,31 +1,46 @@
 {
-  "PL_TARGET_DENSITY_PCT": 35,
-  "CLOCK_PERIOD": 25,
+  "PL_TARGET_DENSITY_PCT": 52,
+  "GPL_CELL_PADDING": 1,
+  "DPL_CELL_PADDING": 1,
+  "GRT_MACRO_EXTENSION": 2,
+  "GRT_LAYER_ADJUSTMENTS": [0.0, 0.05, 0.05, 0.75, 0.0],
+  "GRT_ALLOW_CONGESTION": 1,
+  "CLOCK_PERIOD": 50,
+
+  "SYNTH_STRATEGY": "AREA 0",
+  "SYNTH_MAX_FANOUT": 12,
+  "PL_ROUTABILITY_DRIVEN": true,
+  "PL_TIME_DRIVEN": true,
+
   "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
   "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
+
   "RUN_LINTER": 1,
   "LINTER_INCLUDE_PDK_MODELS": 1,
+
   "CLOCK_PORT": "clk",
+
+  "GRT_REPAIR_ANTENNAS": 1,
+  "GRT_ANTENNA_REPAIR_ITERS": 15,
+  "GRT_ANTENNA_REPAIR_MARGIN": 30,
+  "DIODE_ON_PORTS": "in",
+  "DIODE_PADDING": 2,
+
+  "PDN_CFG": "dir::pdn_cfg.tcl",
+  "FP_MACRO_HORIZONTAL_HALO": 8,
+  "FP_MACRO_VERTICAL_HALO": 14,
+  "PDN_HORIZONTAL_HALO": 2,
+  "PDN_VERTICAL_HALO": 10,
+
+  "PDN_MACRO_CONNECTIONS": [
+    "sram_b0 VPWR VGND VDD VSS",
+    "sram_b1 VPWR VGND VDD VSS",
+    "sram_b2 VPWR VGND VDD VSS",
+    "sram_b3 VPWR VGND VDD VSS"
+  ],
+
   "MACROS": {
     "gf180mcu_ocd_ip_sram__sram256x8m8wm1": {
-      "instances": {
-        "sram_b0": {
-          "location": [20.0, 20.0],
-          "orientation": "S"
-        },
-        "sram_b1": {
-          "location": [520.0, 20.0],
-          "orientation": "S"
-        },
-        "sram_b2": {
-          "location": [20.0, 350.0],
-          "orientation": "S"
-        },
-        "sram_b3": {
-          "location": [520.0, 350.0],
-          "orientation": "S"
-        }
-      },
       "gds": [
         "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1.gds"
       ],
@@ -33,36 +48,40 @@
         "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1.lef"
       ],
       "vh": [
-        "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1__blackbox_pp.v"
+        "dir::sram_bb.v"
       ],
       "lib": {
         "*_tt_025C_3v30": [
           "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1__tt_025C_3v30.lib"
         ],
-        "*_ff_n40C_3v60": [
-          "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1__ff_n40C_3v60.lib"
-        ],
         "*_ss_125C_3v00": [
           "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1__ss_125C_3v00.lib"
+        ],
+        "*_ff_n40C_3v60": [
+          "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1__ff_n40C_3v60.lib"
         ]
       },
-      "spice": [
-        "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1.spice"
-      ],
-      "sdf": {}
+      "instances": {
+        "sram_b0": {
+          "location": [40, 40],
+          "orientation": "N"
+        },
+        "sram_b1": {
+          "location": [740, 40],
+          "orientation": "N"
+        },
+        "sram_b2": {
+          "location": [40, 460],
+          "orientation": "N"
+        },
+        "sram_b3": {
+          "location": [740, 460],
+          "orientation": "N"
+        }
+      }
     }
   },
-  "PDN_MACRO_CONNECTIONS": [
-    "sram_b0 VPWR VGND VDD VSS",
-    "sram_b1 VPWR VGND VDD VSS",
-    "sram_b2 VPWR VGND VDD VSS",
-    "sram_b3 VPWR VGND VDD VSS"
-  ],
-  "PDN_VWIDTH": 6.0,
-  "PDN_VPITCH": 28.92,
-  "PDN_VOFFSET": 4.0,
-  "PDN_VSPACING": 2.0,
-  "PDN_CFG": "dir::pdn_cfg.tcl",
+
   "RUN_KLAYOUT_XOR": 0,
   "RUN_KLAYOUT_DRC": 0,
   "DESIGN_REPAIR_BUFFER_OUTPUT_PORTS": 0,
@@ -71,12 +90,11 @@
   "LEFT_MARGIN_MULT": 6,
   "RIGHT_MARGIN_MULT": 6,
   "FP_SIZING": "absolute",
-  "GRT_ALLOW_CONGESTION": 1,
-  "FP_IO_HLENGTH": 2,
-  "FP_IO_VLENGTH": 2,
-  "FP_PDN_VPITCH": 38.87,
+  "IO_PIN_H_LENGTH": 2,
+  "IO_PIN_V_LENGTH": 2,
+  "PDN_VPITCH": 38.87,
   "RUN_CTS": 1,
-  "FP_PDN_MULTILAYER": 0,
+  "PDN_MULTILAYER": 0,
   "MAGIC_DEF_LABELS": 0,
   "MAGIC_WRITE_LEF_PINONLY": 1
 }
