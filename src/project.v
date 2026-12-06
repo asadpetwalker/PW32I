@@ -14,11 +14,12 @@ module tt_um_pw32i (
     output wire [7:0] uio_oe,   // IOs: Enable path (active high: 0=input, 1=output)
     input  wire       ena,      // always 1 when the design is powered, so you can ignore it
     input  wire       clk,      // clock
-    input  wire       rst_n     // reset_n - low to reset
+    input  wire       rst_n     // reset_n - low to reset 
+    /*
 `ifdef USE_POWER_PINS
     , inout wire VPWR
-    , inout wire VGND
-`endif
+    , inout wire VGND 
+`endif */
 );
 
     wire cs_n = ui_in[0]; // spi: write to memory
