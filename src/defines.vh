@@ -2,7 +2,7 @@
 `define DEFINESvh
 
 // ADDR Width
-localparam ADDRw = 10;
+localparam ADDRw = 8;
 
 // States
 

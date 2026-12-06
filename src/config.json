@@ -1,5 +1,5 @@
 {
-  "PL_TARGET_DENSITY_PCT": 85,
+  "PL_TARGET_DENSITY_PCT": 70,
   "GPL_CELL_PADDING": 1,
   "DPL_CELL_PADDING": 1,
   "GRT_MACRO_EXTENSION": 2,
@@ -27,8 +27,8 @@
   "DIODE_PADDING": 2,
 
   "PDN_CFG": "dir::pdn_cfg.tcl",
-  "FP_MACRO_HORIZONTAL_HALO": 4,
-  "FP_MACRO_VERTICAL_HALO": 8,
+  "FP_MACRO_HORIZONTAL_HALO": 8,
+  "FP_MACRO_VERTICAL_HALO": 14,
   "PDN_HORIZONTAL_HALO": 2,
   "PDN_VERTICAL_HALO": 10,
 
@@ -40,42 +40,42 @@
   ],
 
   "MACROS": {
-    "gf180mcu_ocd_ip_sram__sram256x8m8wm1": {
+    "gf180mcu_ocd_ip_sram__sram64x8m8wm1": {
       "gds": [
-        "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1.gds"
+        "dir::sram/cells/gf180mcu_ocd_ip_sram__sram64x8m8wm1/gf180mcu_ocd_ip_sram__sram64x8m8wm1.gds"
       ],
       "lef": [
-        "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1.lef"
+        "dir::sram/cells/gf180mcu_ocd_ip_sram__sram64x8m8wm1/gf180mcu_ocd_ip_sram__sram64x8m8wm1.lef"
       ],
       "vh": [
         "dir::sram_bb.v"
       ],
       "lib": {
         "*_tt_025C_3v30": [
-          "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1__tt_025C_3v30.lib"
+          "dir::sram/cells/gf180mcu_ocd_ip_sram__sram64x8m8wm1/gf180mcu_ocd_ip_sram__sram64x8m8wm1__tt_025C_3v30.lib"
         ],
         "*_ss_125C_3v00": [
-          "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1__ss_125C_3v00.lib"
+          "dir::sram/cells/gf180mcu_ocd_ip_sram__sram64x8m8wm1/gf180mcu_ocd_ip_sram__sram64x8m8wm1__ss_125C_3v00.lib"
         ],
         "*_ff_n40C_3v60": [
-          "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1__ff_n40C_3v60.lib"
+          "dir::sram/cells/gf180mcu_ocd_ip_sram__sram64x8m8wm1/gf180mcu_ocd_ip_sram__sram64x8m8wm1__ff_n40C_3v60.lib"
         ]
       },
       "instances": {
         "sram_b0": {
-          "location": [40, 20],
+          "location": [40, 24],
           "orientation": "N"
         },
         "sram_b1": {
-          "location": [390, 20],
+          "location": [390, 24],
           "orientation": "N"
         },
         "sram_b2": {
-          "location": [745, 20],
+          "location": [745, 24],
           "orientation": "N"
         },
         "sram_b3": {
-          "location": [1100, 20],
+          "location": [1100, 24],
           "orientation": "N"
         }
       }
