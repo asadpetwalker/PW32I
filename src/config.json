@@ -18,11 +18,23 @@
 
   "MACROS": {
     "gf180mcu_ocd_ip_sram__sram256x8m8wm1": {
-      "gds": ["dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1.gds"],
-      "lef": ["dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1.lef"],
-      "nl":  ["dir::sram_bb.v"],
+      "gds": [
+        "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1.gds"
+      ],
+      "lef": [
+        "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1.lef"
+      ],
+      "nl": ["dir::sram_bb.v"],
       "lib": {
-        "*": ["dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1__tt_025C_3v30.lib"]
+        "*": [
+          "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1__tt_025C_3v30.lib"
+        ]
+      },
+      "instances": {
+        "sram_b0": { "location": [50, 50], "orientation": "N" },
+        "sram_b1": { "location": [550, 50], "orientation": "N" },
+        "sram_b2": { "location": [50, 350], "orientation": "N" },
+        "sram_b3": { "location": [550, 350], "orientation": "N" }
       }
     }
   },
