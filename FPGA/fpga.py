@@ -147,38 +147,38 @@ notes = {
     0xEE: "ERROR: BEQ failed to skip trap!",
 }
 
-# ---- Upload & Execute @ 10 Hz ----
 cpu = Pw32iDriver(clk_hz=10)
-print("\nUploading over SPI & running CPU at 10 Hz...")
+try:
+    cpu.tt.manual_project_clock.monitoring = False
+except AttributeError:
+    pass
+
+print("\nUploading over SPI & single-stepping CPU...")
 cpu.spi_write(prog)
 cpu.spi_exec()
 
-t0 = time.ticks_ms()
-cpu.tt.clock_project_PWM(cpu.clk_hz)
-
-print("\n  Time   | LEDs (uo_out) | Hex  | Dec | What the CPU just executed")
-print("  -------+---------------+------+-----+------------------------------------------------------------")
+print("\n  Cycle | LEDs (uo_out) | Hex  | Dec | Note / Trace")
+print("  ------+---------------+------+-----+------------------------------------------------------------")
 
 seen = []
 last_val = -1
 saw_final = False
-max_ms = int((140 / cpu.clk_hz) * 1000) + 4000
-while time.ticks_diff(time.ticks_ms(), t0) < max_ms:
+max_cycles = 240
+
+for cycle in range(max_cycles):
+    cpu.tt.clock_project_once()
     val = int(cpu.tt.uo_out.value)
     if val != last_val:
+        tag = notes.get(val, "")
+        print(f"  {cycle:5d} | {val:08b}      | 0x{val:02X} | {val:3d} | {tag}")
         if val in notes:
-            elapsed = time.ticks_diff(time.ticks_ms(), t0) / 1000.0
-            print(f"  {elapsed:5.1f}s | {val:08b}      | 0x{val:02X} | {val:3d} | {notes[val]}")
             seen.append(val)
             if val == 0x62:
                 saw_final = True
             elif val == 0x73 and saw_final:
-                time.sleep_ms(500)
                 break
         last_val = val
-    time.sleep_ms(20)
 
-cpu.tt.clock_project_stop()
 final_val = int(cpu.tt.uo_out.value)
 print(f"\nDone! Final uo_out = 0x{final_val:02X} ({final_val}), seen outputs = {[hex(x) for x in seen]}")
 assert seen == [0x59, 0x01, 0x58, 0x62, 0x73], f"Unexpected sequence: {[hex(x) for x in seen]}"
