@@ -56,6 +56,7 @@ module tt_um_pw32i (
     reg  [4:0]  iter_cnt;
     reg  [1:0]  sub_step;
     reg         cordic_d;
+    reg         cordic_load_x;
     reg         cordic_load_y;
     reg         cordic_fpu_kick;
     reg         cordic_fpu_wait;
@@ -85,10 +86,12 @@ module tt_um_pw32i (
     wire        fpu_done;
     wire [31:0] fpu_out;
     wire [31:0] fpu_comb_out;
-    wire [31:0] fpu_q16_out;
 
-    wire        cordic_exec_q16 = (state == EXECUTE) && ctrl_is_multi && !ctrl_is_mul && !ctrl_is_fpu_multi;
-    wire        fpu_start       = ((state == EXECUTE) && !ctrl_halt && ctrl_is_fpu_multi) || cordic_fpu_kick;
+    wire        cordic_exec_q16 = (state == EXECUTE) && !ctrl_halt && ctrl_is_multi && !ctrl_is_mul && !ctrl_is_fpu_multi;
+    wire        fpu_start       = ((state == EXECUTE) && !ctrl_halt && ctrl_is_fpu_multi) || cordic_exec_q16 || cordic_fpu_kick;
+    wire        fpu_f2i_mode    = ((state == EXECUTE) && ctrl_is_fpu_multi && (instr[31:25] == FCVT_WS_F7)) ||
+                                  cordic_exec_q16 || cordic_load_y;
+    wire        fpu_q16_conv    = cordic_exec_q16 || cordic_load_y;
     wire [31:0] fpu_q16_val     = (instr[14:12] == SIN_F3)   ? op_aux :
                                   (instr[14:12] == ATAN2_F3) ? op_z   : op_acc;
 
@@ -150,8 +153,9 @@ module tt_um_pw32i (
       .clk(clk),
       .rst_n(rst_n),
       .start(fpu_start),
-      .q16_mode(cordic_fpu_kick),
-      .q16_conv(cordic_exec_q16 || cordic_load_y),
+      .f2i_mode(fpu_f2i_mode),
+      .q16_mode(cordic_fpu_wait),
+      .q16_conv(fpu_q16_conv),
       .q16_sel_b(cordic_load_y),
       .funct7(instr[31:25]),
       .funct3(instr[14:12]),
@@ -161,8 +165,7 @@ module tt_um_pw32i (
       .q16_in(fpu_q16_val),
       .done(fpu_done),
       .out(fpu_out),
-      .comb_out(fpu_comb_out),
-      .q16_out(fpu_q16_out)
+      .comb_out(fpu_comb_out)
     );
 
 `ifdef SYNTH
@@ -337,6 +340,7 @@ module tt_um_pw32i (
             iter_cnt        <= 5'd0;
             sub_step        <= 2'd0;
             cordic_d        <= 1'b0;
+            cordic_load_x   <= 1'b0;
             cordic_load_y   <= 1'b0;
             cordic_fpu_kick <= 1'b0;
             cordic_fpu_wait <= 1'b0;
@@ -349,6 +353,7 @@ module tt_um_pw32i (
         end else if (!execute_mode) begin
             state           <= FETCH;
             pc              <= 32'h0;
+            cordic_load_x   <= 1'b0;
             cordic_load_y   <= 1'b0;
             cordic_fpu_kick <= 1'b0;
             cordic_fpu_wait <= 1'b0;
@@ -394,6 +399,7 @@ module tt_um_pw32i (
                         iter_cnt        <= 5'd0;
                         sub_step        <= 2'd0;
                         cordic_d        <= 1'b0;
+                        cordic_load_x   <= 1'b0;
                         cordic_load_y   <= 1'b0;
                         cordic_fpu_kick <= 1'b0;
                         cordic_fpu_wait <= 1'b0;
@@ -402,15 +408,7 @@ module tt_um_pw32i (
                             op_acc <= 32'h0;
                             op_aux <= (instr[6:0] == CUSTOM0_OP) ? ctrl_imm_i : rs2_dat;
                         end else if (!ctrl_is_fpu_multi) begin
-                            if (instr[14:12] == COS_F3 || instr[14:12] == SIN_F3) begin
-                                op_acc <= 32'h0000_9B75;
-                                op_aux <= 32'h0;
-                                op_z   <= fpu_q16_out;
-                            end else begin
-                                op_acc        <= fpu_q16_out;
-                                op_z          <= 32'h0;
-                                cordic_load_y <= 1'b1;
-                            end
+                            cordic_load_x <= 1'b1;
                         end
 
                         state <= MULTI_EXEC;
@@ -427,8 +425,9 @@ module tt_um_pw32i (
                 end
 
                 MULTI_EXEC: begin
+                    cordic_fpu_kick <= 1'b0;
+
                     if (ctrl_is_fpu_multi || cordic_fpu_wait) begin
-                        cordic_fpu_kick <= 1'b0;
                         if (fpu_done) begin
                             wb_reg_dat      <= fpu_out;
                             cordic_fpu_wait <= 1'b0;
@@ -445,9 +444,25 @@ module tt_um_pw32i (
                             op_aux   <= {1'b0, op_aux[31:1]};
                             iter_cnt <= iter_cnt + 5'd1;
                         end
+                    end else if (cordic_load_x) begin
+                        if (fpu_done) begin
+                            cordic_load_x <= 1'b0;
+                            if (instr[14:12] == COS_F3 || instr[14:12] == SIN_F3) begin
+                                op_acc <= 32'h0000_9B75;
+                                op_aux <= 32'h0;
+                                op_z   <= fpu_out;
+                            end else begin
+                                op_acc          <= fpu_out;
+                                op_z            <= 32'h0;
+                                cordic_load_y   <= 1'b1;
+                                cordic_fpu_kick <= 1'b1;
+                            end
+                        end
                     end else if (cordic_load_y) begin
-                        op_aux        <= fpu_q16_out;
-                        cordic_load_y <= 1'b0;
+                        if (fpu_done) begin
+                            op_aux        <= fpu_out;
+                            cordic_load_y <= 1'b0;
+                        end
                     end else begin
                         case (sub_step)
                             2'd0: begin

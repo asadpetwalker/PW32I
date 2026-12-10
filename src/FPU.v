@@ -5,6 +5,7 @@ module FPU (
     input  wire        clk,
     input  wire        rst_n,
     input  wire        start,
+    input  wire        f2i_mode,
     input  wire        q16_mode,
     input  wire        q16_conv,
     input  wire        q16_sel_b,
@@ -17,54 +18,19 @@ module FPU (
 
     output reg         done,
     output reg  [31:0] out,
-    output reg  [31:0] comb_out,
-    output wire [31:0] q16_out
+    output reg  [31:0] comb_out
 );
 
-    localparam FPU_IDLE  = 3'd0;
-    localparam FPU_ALIGN = 3'd1;
-    localparam FPU_MUL   = 3'd2;
-    localparam FPU_DIV   = 3'd3;
-    localparam FPU_NORM  = 3'd4;
-    localparam FPU_ROUND = 3'd5;
+    localparam FPU_IDLE    = 3'd0;
+    localparam FPU_ALIGN   = 3'd1;
+    localparam FPU_MUL     = 3'd2;
+    localparam FPU_DIV     = 3'd3;
+    localparam FPU_F2I     = 3'd4;
+    localparam FPU_I2F_NEG = 3'd5;
+    localparam FPU_NORM    = 3'd6;
+    localparam FPU_ROUND   = 3'd7;
 
     localparam [31:0] QNAN = 32'h7FC0_0000;
-
-    wire [31:0] f2i_src  = q16_sel_b ? b : a;
-    wire        f2i_s    = f2i_src[31];
-    wire [7:0]  f2i_e    = f2i_src[30:23];
-    wire [22:0] f2i_f    = f2i_src[22:0];
-    wire [7:0]  f2i_bias = q16_conv ? 8'd134 : 8'd150;
-    wire [3:0]  f2i_sh_l = f2i_e[3:0] - f2i_bias[3:0];
-    wire [4:0]  f2i_sh_r = f2i_bias - f2i_e;
-
-    reg [31:0] f2i_mag;
-    reg [31:0] f2i_out;
-    always @(*) begin
-        f2i_mag = 32'h0;
-        f2i_out = 32'h0;
-
-        if (f2i_e == 8'hFF && f2i_f != 23'h0) begin
-            f2i_out = (q16_conv || !sub_op) ? 32'h7FFF_FFFF : 32'hFFFF_FFFF;
-        end else if (f2i_e == 8'h00 || f2i_e < (q16_conv ? 8'd111 : 8'd127)) begin
-            f2i_out = 32'h0;
-        end else if (!q16_conv && sub_op && f2i_s) begin
-            f2i_out = 32'h0;
-        end else if (f2i_e >= (q16_conv ? 8'd142 : (sub_op ? 8'd159 : 8'd158))) begin
-            if (!q16_conv && !sub_op && f2i_s && f2i_e == 8'd158 && f2i_f == 23'h0)
-                f2i_out = 32'h8000_0000;
-            else if (!q16_conv && sub_op)
-                f2i_out = 32'hFFFF_FFFF;
-            else
-                f2i_out = f2i_s ? 32'h8000_0000 : 32'h7FFF_FFFF;
-        end else begin
-            f2i_mag = (f2i_e >= f2i_bias) ? ({8'h0, 1'b1, f2i_f} << f2i_sh_l) :
-                                            ({8'h0, 1'b1, f2i_f} >> f2i_sh_r);
-            f2i_out = (f2i_s && (q16_conv || !sub_op)) ? (~f2i_mag + 32'd1) : f2i_mag;
-        end
-    end
-
-    assign q16_out = f2i_out;
 
     wire        sa     = a[31];
     wire [7:0]  ea     = a[30:23];
@@ -83,10 +49,14 @@ module FPU (
     wire a_nan  = (ea == 8'hFF) && (fa != 23'h0);
     wire b_nan  = (eb == 8'hFF) && (fb != 23'h0);
 
-    wire f_eq = !(a_nan || b_nan) && ((a == b) || (a_zero && b_zero));
+    wire mag_lt = ({ea, fa} < {eb, fb});
+    wire mag_eq = ({ea, fa} == {eb, fb});
+    wire a_ge_b = ~mag_lt;
+    wire mag_gt = ~mag_lt & ~mag_eq;
+
+    wire f_eq = !(a_nan || b_nan) && ((sa == sb_raw && mag_eq) || (a_zero && b_zero));
     wire f_lt = !(a_nan || b_nan) && !(a_zero && b_zero) &&
-                ((sa != sb_raw) ? sa :
-                 (!sa           ? ({ea, fa} < {eb, fb}) : ({ea, fa} > {eb, fb})));
+                ((sa != sb_raw) ? sa : (!sa ? mag_lt : mag_gt));
     wire f_le = f_lt || f_eq;
 
     wire [9:0] fclass_mask = {
@@ -133,18 +103,19 @@ module FPU (
                     default: comb_out = 32'h0;
                 endcase
             end
-            FCLASS_F7:  comb_out = {22'h0, fclass_mask};
-            FCVT_WS_F7: comb_out = f2i_out;
-            default:    comb_out = 32'h0;
+            FCLASS_F7: comb_out = {22'h0, fclass_mask};
+            default:   comb_out = 32'h0;
         endcase
     end
 
-    wire        a_ge_b   = ({ea, fa} >= {eb, fb});
-    wire [7:0]  exp_diff = a_ge_b ? (ea - eb) : (eb - ea);
+    wire [31:0] f2i_src = q16_sel_b ? b : a;
+    wire        f2i_s   = f2i_src[31];
+    wire [7:0]  f2i_e   = f2i_src[30:23];
+    wire [22:0] f2i_f   = f2i_src[22:0];
 
+    wire [7:0]  exp_diff = a_ge_b ? (ea - eb) : (eb - ea);
     wire [31:0] cvt_src  = q16_mode ? q16_in : a;
     wire        cvt_s    = (q16_mode || !sub_op) & cvt_src[31];
-    wire [31:0] cvt_mag  = cvt_s ? (~cvt_src + 32'd1) : cvt_src;
 
     reg  [2:0]  fstate;
     reg         res_sign;
@@ -154,19 +125,60 @@ module FPU (
     reg  [24:0] fpu_acc;
     reg  [4:0]  fpu_cnt;
 
-    wire [24:0] mul_next_acc = mant_work[0] ? (fpu_acc + {2'b01, fa}) : fpu_acc;
-    wire [47:0] mul_prod48   = {mul_next_acc, mant_work[23:1]};
+    wire round_sticky = |mant_work[5:0];
+    wire round_up     = mant_work[7] & (mant_work[6] | round_sticky | mant_work[8]);
 
-    wire [24:0] div_den      = {2'b01, fb};
-    wire        div_ge       = (fpu_acc >= div_den);
-    wire [24:0] div_sub      = div_ge ? (fpu_acc - div_den) : fpu_acc;
-    wire [26:0] div_q_next   = {mant_work[25:0], div_ge};
+    reg  [32:0] fpu_add_a;
+    reg  [32:0] fpu_add_b;
+    reg         fpu_add_sub;
+    always @(*) begin
+        fpu_add_a   = 33'h0;
+        fpu_add_b   = 33'h0;
+        fpu_add_sub = 1'b0;
+        case (fstate)
+            FPU_ALIGN: begin
+                fpu_add_a   = {1'b0, fpu_acc[23:0], 8'h0};
+                fpu_add_b   = (fpu_cnt == 5'd27) ? 33'h20 : mant_work;
+                fpu_add_sub = add_eff_sub;
+            end
+            FPU_MUL: begin
+                fpu_add_a   = {8'h0, fpu_acc};
+                fpu_add_b   = mant_work[0] ? {10'b01, fa} : 33'h0;
+                fpu_add_sub = 1'b0;
+            end
+            FPU_DIV: begin
+                fpu_add_a   = {8'h0, fpu_acc};
+                fpu_add_b   = {10'b01, fb};
+                fpu_add_sub = 1'b1;
+            end
+            FPU_F2I, FPU_I2F_NEG: begin
+                fpu_add_a   = 33'h0;
+                fpu_add_b   = mant_work;
+                fpu_add_sub = 1'b1;
+            end
+            FPU_ROUND: begin
+                fpu_add_a   = {9'h0, mant_work[31:8]};
+                fpu_add_b   = {32'h0, round_up};
+                fpu_add_sub = 1'b0;
+            end
+            default: begin
+                fpu_add_a   = 33'h0;
+                fpu_add_b   = 33'h0;
+                fpu_add_sub = 1'b0;
+            end
+        endcase
+    end
 
-    wire        round_sticky = |mant_work[5:0];
-    wire        round_up     = mant_work[7] & (mant_work[6] | round_sticky | mant_work[8]);
-    wire [24:0] rounded      = {1'b0, mant_work[31:8]} + {24'h0, round_up};
-    wire signed [9:0] exp_final = rounded[24] ? (exp_r + 10'sd1) : exp_r;
-    wire [22:0] frac_final   = rounded[24] ? rounded[23:1] : rounded[22:0];
+    wire [33:0] fpu_add_ext = {1'b0, fpu_add_a} + {1'b0, (fpu_add_sub ? ~fpu_add_b : fpu_add_b)} + {33'h0, fpu_add_sub};
+    wire [32:0] fpu_sum     = fpu_add_ext[32:0];
+    wire        fpu_cout    = fpu_add_ext[33];
+
+    wire [47:0] mul_prod48  = {fpu_sum[24:0], mant_work[23:1]};
+    wire [24:0] div_sub     = fpu_cout ? fpu_sum[24:0] : fpu_acc;
+    wire [26:0] div_q_next  = {mant_work[25:0], fpu_cout};
+
+    wire signed [9:0] exp_final  = fpu_sum[24] ? (exp_r + 10'sd1) : exp_r;
+    wire [22:0]       frac_final = fpu_sum[24] ? fpu_sum[23:1] : fpu_sum[22:0];
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -185,16 +197,44 @@ module FPU (
             if (start) begin
                 fpu_cnt <= 5'd0;
 
-                if (q16_mode || funct7 == FCVT_SW_F7) begin
-                    if (cvt_mag == 32'h0) begin
+                if (f2i_mode) begin
+                    if (f2i_e == 8'hFF && f2i_f != 23'h0) begin
+                        out    <= (q16_conv || !sub_op) ? 32'h7FFF_FFFF : 32'hFFFF_FFFF;
+                        done   <= 1'b1;
+                        fstate <= FPU_IDLE;
+                    end else if (f2i_e == 8'h00 || f2i_e < (q16_conv ? 8'd111 : 8'd127)) begin
+                        out    <= 32'h0;
+                        done   <= 1'b1;
+                        fstate <= FPU_IDLE;
+                    end else if (!q16_conv && sub_op && f2i_s) begin
+                        out    <= 32'h0;
+                        done   <= 1'b1;
+                        fstate <= FPU_IDLE;
+                    end else if (f2i_e >= (q16_conv ? 8'd142 : (sub_op ? 8'd159 : 8'd158))) begin
+                        if (!q16_conv && !sub_op && f2i_s && f2i_e == 8'd158 && f2i_f == 23'h0)
+                            out <= 32'h8000_0000;
+                        else if (!q16_conv && sub_op)
+                            out <= 32'hFFFF_FFFF;
+                        else
+                            out <= f2i_s ? 32'h8000_0000 : 32'h7FFF_FFFF;
+                        done   <= 1'b1;
+                        fstate <= FPU_IDLE;
+                    end else begin
+                        res_sign  <= (q16_conv || !sub_op) & f2i_s;
+                        exp_r     <= $signed({2'b00, f2i_e}) - (q16_conv ? 10'sd134 : 10'sd150);
+                        mant_work <= {9'h0, 1'b1, f2i_f};
+                        fstate    <= FPU_F2I;
+                    end
+                end else if (q16_mode || funct7 == FCVT_SW_F7) begin
+                    if (cvt_src == 32'h0) begin
                         out    <= 32'h0;
                         done   <= 1'b1;
                         fstate <= FPU_IDLE;
                     end else begin
                         res_sign  <= cvt_s;
                         exp_r     <= q16_mode ? 10'sd142 : 10'sd158;
-                        mant_work <= {1'b0, cvt_mag};
-                        fstate    <= FPU_NORM;
+                        mant_work <= {1'b0, cvt_src};
+                        fstate    <= cvt_s ? FPU_I2F_NEG : FPU_NORM;
                     end
                 end else if (funct7 == FADD_F7 || funct7 == FSUB_F7) begin
                     if (a_nan || b_nan) begin
@@ -278,14 +318,9 @@ module FPU (
             end else begin
                 case (fstate)
                     FPU_ALIGN: begin
-                        if (fpu_cnt == 5'd27) begin
-                            mant_work <= add_eff_sub ? ({1'b0, fpu_acc[23:0], 8'h0} - 33'h20) :
-                                                       ({1'b0, fpu_acc[23:0], 8'h0} + 33'h20);
-                            fstate <= FPU_NORM;
-                        end else if (fpu_cnt == 5'd0) begin
-                            mant_work <= add_eff_sub ? ({1'b0, fpu_acc[23:0], 8'h0} - mant_work) :
-                                                       ({1'b0, fpu_acc[23:0], 8'h0} + mant_work);
-                            fstate <= FPU_NORM;
+                        if (fpu_cnt == 5'd27 || fpu_cnt == 5'd0) begin
+                            mant_work <= fpu_sum;
+                            fstate    <= FPU_NORM;
                         end else begin
                             mant_work <= {1'b0, mant_work[32:7], mant_work[6] | mant_work[5], 5'b0};
                             fpu_cnt   <= fpu_cnt - 5'd1;
@@ -293,8 +328,8 @@ module FPU (
                     end
 
                     FPU_MUL: begin
-                        fpu_acc   <= {1'b0, mul_next_acc[24:1]};
-                        mant_work <= {9'b0, mul_next_acc[0], mant_work[23:1]};
+                        fpu_acc   <= {1'b0, fpu_sum[24:1]};
+                        mant_work <= {9'b0, fpu_sum[0], mant_work[23:1]};
                         if (fpu_cnt == 5'd23) begin
                             if (mul_prod48[47]) begin
                                 exp_r     <= exp_r + 10'sd1;
@@ -317,6 +352,25 @@ module FPU (
                         end else begin
                             fpu_cnt <= fpu_cnt + 5'd1;
                         end
+                    end
+
+                    FPU_F2I: begin
+                        if (exp_r > 10'sd0) begin
+                            mant_work <= {mant_work[31:0], 1'b0};
+                            exp_r     <= exp_r - 10'sd1;
+                        end else if (exp_r < 10'sd0) begin
+                            mant_work <= {1'b0, mant_work[32:1]};
+                            exp_r     <= exp_r + 10'sd1;
+                        end else begin
+                            out    <= res_sign ? fpu_sum[31:0] : mant_work[31:0];
+                            done   <= 1'b1;
+                            fstate <= FPU_IDLE;
+                        end
+                    end
+
+                    FPU_I2F_NEG: begin
+                        mant_work <= {1'b0, fpu_sum[31:0]};
+                        fstate    <= FPU_NORM;
                     end
 
                     FPU_NORM: begin

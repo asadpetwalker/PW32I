@@ -50,13 +50,13 @@ module Controller (
 
     wire is_fp_multi_dec = (opcode == OP_FP_OP) &&
                            (funct7 == FADD_F7 || funct7 == FSUB_F7 || funct7 == FMUL_F7 ||
-                            funct7 == FDIV_F7 || (funct7 == FCVT_SW_F7 && instr[24:21] == 4'h0));
+                            funct7 == FDIV_F7 ||
+                            ((funct7 == FCVT_SW_F7 || funct7 == FCVT_WS_F7) && instr[24:21] == 4'h0));
     wire is_fp_comb_dec  = (opcode == OP_FP_OP) &&
                            ((funct7 == FSGNJ_F7 && (funct3 == FSGNJ_F3 || funct3 == FSGNJN_F3 || funct3 == FSGNJX_F3)) ||
                             (funct7 == FMINMAX_F7 && (funct3 == FMIN_F3 || funct3 == FMAX_F3)) ||
                             (funct7 == FCMP_F7 && (funct3 == FLE_F3 || funct3 == FLT_F3 || funct3 == FEQ_F3)) ||
-                            (funct7 == FCLASS_F7 && funct3 == FCLASS_F3 && instr[24:20] == 5'h0) ||
-                            (funct7 == FCVT_WS_F7 && instr[24:21] == 4'h0));
+                            (funct7 == FCLASS_F7 && funct3 == FCLASS_F3 && instr[24:20] == 5'h0));
 
     wire in_multi = (state == MULTI_EXEC);
 
