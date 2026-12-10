@@ -18,6 +18,20 @@ jobs:
         with:
           pdk: gf180mcuD
 
+      - name: Generate GDS timelapse GIF
+        if: always()
+        run: |
+          python3 -m pip install --break-system-packages --quiet gdstk pillow numpy
+          python3 scripts/make_gds_gif.py
+
+      - name: Upload GDS timelapse GIF
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gds_lapse
+          path: gds_lapse.gif
+          if-no-files-found: ignore
+
   precheck:
     needs: gds
     runs-on: ubuntu-24.04
