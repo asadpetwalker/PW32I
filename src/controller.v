@@ -25,6 +25,8 @@ module Controller (
     output reg  [31:0]          next_pc,
     output wire                 is_multi,
     output wire                 is_mul,
+    output wire                 is_fpu_multi,
+    output wire                 is_fpu_comb,
     output wire                 cordic_d_now,
     output wire [31:0]          alu_sum_out,
     output wire [31:0]          imm_i_out
@@ -45,10 +47,23 @@ module Controller (
     wire is_cordic   = (opcode == CUSTOM0_OP) &&
                        (funct3 == COS_F3 || funct3 == SIN_F3 || funct3 == ATAN2_F3 || funct3 == HYPOT_F3);
     wire is_vec_mode = (opcode == CUSTOM0_OP) && (funct3 == ATAN2_F3 || funct3 == HYPOT_F3);
-    wire in_multi    = (state == MULTI_EXEC);
+
+    wire is_fp_multi_dec = (opcode == OP_FP_OP) &&
+                           (funct7 == FADD_F7 || funct7 == FSUB_F7 || funct7 == FMUL_F7 ||
+                            funct7 == FDIV_F7 || (funct7 == FCVT_SW_F7 && instr[24:21] == 4'h0));
+    wire is_fp_comb_dec  = (opcode == OP_FP_OP) &&
+                           ((funct7 == FSGNJ_F7 && (funct3 == FSGNJ_F3 || funct3 == FSGNJN_F3 || funct3 == FSGNJX_F3)) ||
+                            (funct7 == FMINMAX_F7 && (funct3 == FMIN_F3 || funct3 == FMAX_F3)) ||
+                            (funct7 == FCMP_F7 && (funct3 == FLE_F3 || funct3 == FLT_F3 || funct3 == FEQ_F3)) ||
+                            (funct7 == FCLASS_F7 && funct3 == FCLASS_F3 && instr[24:20] == 5'h0) ||
+                            (funct7 == FCVT_WS_F7 && instr[24:21] == 4'h0));
+
+    wire in_multi = (state == MULTI_EXEC);
 
     assign is_mul       = is_mul_op;
-    assign is_multi     = is_mul_op || is_cordic;
+    assign is_fpu_multi = is_fp_multi_dec;
+    assign is_fpu_comb  = is_fp_comb_dec;
+    assign is_multi     = is_mul_op || is_cordic || is_fp_multi_dec;
     assign imm_i_out    = imm_i;
     assign cordic_d_now = is_vec_mode ? ~op_aux[31] : op_z[31];
 
@@ -315,6 +330,13 @@ module Controller (
                     HYPOT_F3: reg_we = 1'b1;
                     default:  halt   = 1'b1;
                 endcase
+            end
+
+            OP_FP_OP: begin
+                if (is_fp_multi_dec || is_fp_comb_dec)
+                    reg_we = 1'b1;
+                else
+                    halt = 1'b1;
             end
 
             FENCE_OP: begin

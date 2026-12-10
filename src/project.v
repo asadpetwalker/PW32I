@@ -56,6 +56,7 @@ module tt_um_pw32i (
     reg  [4:0]  iter_cnt;
     reg  [1:0]  sub_step;
     reg         cordic_d;
+    reg         cordic_fpu_wait;
 
     reg  [3:0]           wb_bank_we;
     reg  [2:0]           wb_rd;
@@ -73,9 +74,23 @@ module tt_um_pw32i (
     wire [31:0]           ctrl_next_pc;
     wire                  ctrl_is_multi;
     wire                  ctrl_is_mul;
+    wire                  ctrl_is_fpu_multi;
+    wire                  ctrl_is_fpu_comb;
     wire                  ctrl_cordic_d_now;
     wire [31:0]           ctrl_alu_sum;
     wire [31:0]           ctrl_imm_i;
+
+    wire        fpu_done;
+    wire [31:0] fpu_out;
+    wire [31:0] fpu_comb_out;
+    wire [31:0] fpu_rs1_q16;
+    wire [31:0] fpu_rs2_q16;
+
+    wire        cordic_fin  = (state == MULTI_EXEC) && !ctrl_is_mul && !ctrl_is_fpu_multi &&
+                              !cordic_fpu_wait && (sub_step == 2'd2) && (iter_cnt == 5'd15);
+    wire        fpu_start   = ((state == EXECUTE) && !ctrl_halt && ctrl_is_fpu_multi) || cordic_fin;
+    wire [31:0] fpu_q16_val = (instr[14:12] == SIN_F3)   ? op_aux :
+                              (instr[14:12] == ATAN2_F3) ? ctrl_alu_sum : op_acc;
 
     wire [31:0] rs1_b0 = (sram_q_word[17:15] == 3'd0) ? 32'h0 : regs_b0[sram_q_word[17:15]];
     wire [31:0] rs1_b1 = regs_b1[sram_q_word[17:15]];
@@ -124,9 +139,29 @@ module tt_um_pw32i (
       .next_pc(ctrl_next_pc),
       .is_multi(ctrl_is_multi),
       .is_mul(ctrl_is_mul),
+      .is_fpu_multi(ctrl_is_fpu_multi),
+      .is_fpu_comb(ctrl_is_fpu_comb),
       .cordic_d_now(ctrl_cordic_d_now),
       .alu_sum_out(ctrl_alu_sum),
       .imm_i_out(ctrl_imm_i)
+    );
+
+    FPU fpu (
+      .clk(clk),
+      .rst_n(rst_n),
+      .start(fpu_start),
+      .q16_mode(cordic_fin),
+      .funct7(instr[31:25]),
+      .funct3(instr[14:12]),
+      .sub_op(instr[20]),
+      .a(rs1_dat),
+      .b(rs2_dat),
+      .q16_in(fpu_q16_val),
+      .done(fpu_done),
+      .out(fpu_out),
+      .comb_out(fpu_comb_out),
+      .rs1_q16(fpu_rs1_q16),
+      .rs2_q16(fpu_rs2_q16)
     );
 
 `ifdef SYNTH
@@ -290,29 +325,31 @@ module tt_um_pw32i (
     // Controller Block
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            state       <= FETCH;
-            pc          <= 32'h0;
-            instr       <= 32'h0;
-            rs1_dat     <= 32'h0;
-            rs2_dat     <= 32'h0;
-            op_acc      <= 32'h0;
-            op_aux      <= 32'h0;
-            op_z        <= 32'h0;
-            iter_cnt    <= 5'd0;
-            sub_step    <= 2'd0;
-            cordic_d    <= 1'b0;
-            wb_bank_we  <= 4'h0;
-            wb_rd       <= 3'd0;
-            wb_mem_re   <= 1'b0;
-            wb_mem_we   <= 4'h0;
-            wb_mem_addr <= {(ADDRw - 2){1'b0}};
-            wb_reg_dat  <= 32'h0;
+            state           <= FETCH;
+            pc              <= 32'h0;
+            instr           <= 32'h0;
+            rs1_dat         <= 32'h0;
+            rs2_dat         <= 32'h0;
+            op_acc          <= 32'h0;
+            op_aux          <= 32'h0;
+            op_z            <= 32'h0;
+            iter_cnt        <= 5'd0;
+            sub_step        <= 2'd0;
+            cordic_d        <= 1'b0;
+            cordic_fpu_wait <= 1'b0;
+            wb_bank_we      <= 4'h0;
+            wb_rd           <= 3'd0;
+            wb_mem_re       <= 1'b0;
+            wb_mem_we       <= 4'h0;
+            wb_mem_addr     <= {(ADDRw - 2){1'b0}};
+            wb_reg_dat      <= 32'h0;
         end else if (!execute_mode) begin
-            state      <= FETCH;
-            pc         <= 32'h0;
-            wb_bank_we <= 4'h0;
-            wb_mem_re  <= 1'b0;
-            wb_mem_we  <= 4'h0;
+            state           <= FETCH;
+            pc              <= 32'h0;
+            cordic_fpu_wait <= 1'b0;
+            wb_bank_we      <= 4'h0;
+            wb_mem_re       <= 1'b0;
+            wb_mem_we       <= 4'h0;
         end else if (!spi_mem_we) begin
             case (state)
                 FETCH: begin
@@ -343,27 +380,28 @@ module tt_um_pw32i (
                     if (ctrl_halt) begin
                         state <= HALT;
                     end else if (ctrl_is_multi) begin
-                        pc          <= ctrl_next_pc;
-                        wb_bank_we  <= (instr[11:7] != 5'd0) ? (4'b0001 << instr[11:10]) : 4'h0;
-                        wb_rd       <= instr[9:7];
-                        wb_mem_re   <= 1'b0;
-                        wb_mem_we   <= 4'h0;
-                        wb_mem_addr <= {(ADDRw - 2){1'b0}};
-                        iter_cnt    <= 5'd0;
-                        sub_step    <= 2'd0;
-                        cordic_d    <= 1'b0;
+                        pc              <= ctrl_next_pc;
+                        wb_bank_we      <= (instr[11:7] != 5'd0) ? (4'b0001 << instr[11:10]) : 4'h0;
+                        wb_rd           <= instr[9:7];
+                        wb_mem_re       <= 1'b0;
+                        wb_mem_we       <= 4'h0;
+                        wb_mem_addr     <= {(ADDRw - 2){1'b0}};
+                        iter_cnt        <= 5'd0;
+                        sub_step        <= 2'd0;
+                        cordic_d        <= 1'b0;
+                        cordic_fpu_wait <= 1'b0;
 
                         if (ctrl_is_mul) begin
                             op_acc <= 32'h0;
                             op_aux <= (instr[6:0] == CUSTOM0_OP) ? ctrl_imm_i : rs2_dat;
-                        end else begin
+                        end else if (!ctrl_is_fpu_multi) begin
                             if (instr[14:12] == COS_F3 || instr[14:12] == SIN_F3) begin
                                 op_acc <= 32'h0000_9B75;
                                 op_aux <= 32'h0;
-                                op_z   <= rs1_dat;
+                                op_z   <= fpu_rs1_q16;
                             end else begin
-                                op_acc <= rs1_dat;
-                                op_aux <= rs2_dat;
+                                op_acc <= fpu_rs1_q16;
+                                op_aux <= fpu_rs2_q16;
                                 op_z   <= 32'h0;
                             end
                         end
@@ -376,13 +414,19 @@ module tt_um_pw32i (
                         wb_mem_re   <= ctrl_mem_re;
                         wb_mem_we   <= ctrl_mem_we;
                         wb_mem_addr <= ctrl_mem_addr;
-                        wb_reg_dat  <= ctrl_reg_dat;
+                        wb_reg_dat  <= ctrl_is_fpu_comb ? fpu_comb_out : ctrl_reg_dat;
                         state       <= ctrl_mem_re ? MEM_ACCESS : WRITEBACK;
                     end
                 end
 
                 MULTI_EXEC: begin
-                    if (ctrl_is_mul) begin
+                    if (ctrl_is_fpu_multi || cordic_fpu_wait) begin
+                        if (fpu_done) begin
+                            wb_reg_dat      <= fpu_out;
+                            cordic_fpu_wait <= 1'b0;
+                            state           <= WRITEBACK;
+                        end
+                    end else if (ctrl_is_mul) begin
                         if (op_aux[0])
                             op_acc <= ctrl_alu_sum;
 
@@ -411,16 +455,10 @@ module tt_um_pw32i (
                                 op_z     <= ctrl_alu_sum;
                                 sub_step <= 2'd0;
 
-                                if (iter_cnt == 5'd15) begin
-                                    case (instr[14:12])
-                                        COS_F3, HYPOT_F3: wb_reg_dat <= op_acc;
-                                        SIN_F3:           wb_reg_dat <= op_aux;
-                                        default:          wb_reg_dat <= ctrl_alu_sum;
-                                    endcase
-                                    state <= WRITEBACK;
-                                end else begin
+                                if (iter_cnt == 5'd15)
+                                    cordic_fpu_wait <= 1'b1;
+                                else
                                     iter_cnt <= iter_cnt + 5'd1;
-                                end
                             end
 
                             default: begin
