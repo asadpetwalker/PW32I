@@ -1,5 +1,5 @@
 {
-  "PL_TARGET_DENSITY_PCT": 80,
+  "PL_TARGET_DENSITY_PCT": 65,
   "GPL_CELL_PADDING": 1,
   "DPL_CELL_PADDING": 1,
   "GRT_MACRO_EXTENSION": 2,
@@ -67,15 +67,15 @@
           "orientation": "N"
         },
         "sram_b1": {
-          "location": [680, 40],
-          "orientation": "N"
-        },
-        "sram_b3": {
-          "location": [680, 460],
+          "location": [1040, 40],
           "orientation": "N"
         },
         "sram_b2": {
           "location": [40, 460],
+          "orientation": "N"
+        },
+        "sram_b3": {
+          "location": [1040, 460],
           "orientation": "N"
         }
       }
