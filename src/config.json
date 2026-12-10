@@ -67,7 +67,7 @@
           "orientation": "N"
         },
         "sram_b1": {
-          "location": [450, 40],
+          "location": [1040, 40],
           "orientation": "N"
         },
         "sram_b2": {
@@ -75,7 +75,7 @@
           "orientation": "N"
         },
         "sram_b3": {
-          "location": [450, 460],
+          "location": [1040, 460],
           "orientation": "N"
         }
       }
