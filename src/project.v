@@ -50,15 +50,14 @@ module tt_um_pw32i (
     reg  [31:0] instr;
     reg  [31:0] rs1_dat;
     reg  [31:0] rs2_dat;
-    reg  [31:0] op_acc;
+    reg  [32:0] op_acc;
     reg  [31:0] op_aux;
     reg  [31:0] op_z;
     reg  [4:0]  iter_cnt;
-    reg  [1:0]  sub_step;
+    reg  [2:0]  sub_step;
     reg         cordic_d;
     reg         cordic_load_x;
     reg         cordic_load_y;
-    reg         cordic_fpu_kick;
     reg         cordic_fpu_wait;
 
     reg  [3:0]           wb_bank_we;
@@ -78,22 +77,22 @@ module tt_um_pw32i (
     wire                  ctrl_is_multi;
     wire                  ctrl_is_mul;
     wire                  ctrl_is_fpu_multi;
-    wire                  ctrl_is_fpu_comb;
     wire                  ctrl_cordic_d_now;
-    wire [31:0]           ctrl_alu_sum;
+    wire [32:0]           ctrl_alu_sum;
+    wire                  ctrl_alu_cout;
     wire [31:0]           ctrl_imm_i;
+    wire                  ctrl_fp_a_ge_b;
+    wire [7:0]            ctrl_fp_exp_diff;
+    wire                  ctrl_f2i_fast_a;
+    wire                  ctrl_f2i_fast_b;
+    wire [31:0]           ctrl_f2i_fast_a_val;
+    wire [31:0]           ctrl_f2i_fast_b_val;
 
-    wire        fpu_done;
-    wire [31:0] fpu_out;
-    wire [31:0] fpu_comb_out;
-
-    wire        cordic_exec_q16 = (state == EXECUTE) && !ctrl_halt && ctrl_is_multi && !ctrl_is_mul && !ctrl_is_fpu_multi;
-    wire        fpu_start       = ((state == EXECUTE) && !ctrl_halt && ctrl_is_fpu_multi) || cordic_exec_q16 || cordic_fpu_kick;
-    wire        fpu_f2i_mode    = ((state == EXECUTE) && ctrl_is_fpu_multi && (instr[31:25] == FCVT_WS_F7)) ||
-                                  cordic_exec_q16 || cordic_load_y;
-    wire        fpu_q16_conv    = cordic_exec_q16 || cordic_load_y;
-    wire [31:0] fpu_q16_val     = (instr[14:12] == SIN_F3)   ? op_aux :
-                                  (instr[14:12] == ATAN2_F3) ? op_z   : op_acc;
+    wire [47:0] mul_prod48    = {ctrl_alu_sum[24:0], op_acc[23:1]};
+    wire [24:0] div_sub       = ctrl_alu_cout ? ctrl_alu_sum[24:0] : op_aux[24:0];
+    wire [26:0] div_q_next    = {op_acc[25:0], ctrl_alu_cout};
+    wire [31:0] cordic_res_q  = (instr[14:12] == SIN_F3)   ? op_aux :
+                                (instr[14:12] == ATAN2_F3) ? ctrl_alu_sum[31:0] : op_acc[31:0];
 
     wire [31:0] rs1_b0 = (sram_q_word[17:15] == 3'd0) ? 32'h0 : regs_b0[sram_q_word[17:15]];
     wire [31:0] rs1_b1 = regs_b1[sram_q_word[17:15]];
@@ -133,6 +132,9 @@ module tt_um_pw32i (
       .iter_cnt(iter_cnt),
       .sub_step(sub_step),
       .cordic_d(cordic_d),
+      .cordic_load_x(cordic_load_x),
+      .cordic_load_y(cordic_load_y),
+      .cordic_fpu_wait(cordic_fpu_wait),
       .reg_we(ctrl_reg_we),
       .mem_we(ctrl_mem_we),
       .mem_re(ctrl_mem_re),
@@ -143,29 +145,16 @@ module tt_um_pw32i (
       .is_multi(ctrl_is_multi),
       .is_mul(ctrl_is_mul),
       .is_fpu_multi(ctrl_is_fpu_multi),
-      .is_fpu_comb(ctrl_is_fpu_comb),
       .cordic_d_now(ctrl_cordic_d_now),
       .alu_sum_out(ctrl_alu_sum),
-      .imm_i_out(ctrl_imm_i)
-    );
-
-    FPU fpu (
-      .clk(clk),
-      .rst_n(rst_n),
-      .start(fpu_start),
-      .f2i_mode(fpu_f2i_mode),
-      .q16_mode(cordic_fpu_wait),
-      .q16_conv(fpu_q16_conv),
-      .q16_sel_b(cordic_load_y),
-      .funct7(instr[31:25]),
-      .funct3(instr[14:12]),
-      .sub_op(instr[20]),
-      .a(rs1_dat),
-      .b(rs2_dat),
-      .q16_in(fpu_q16_val),
-      .done(fpu_done),
-      .out(fpu_out),
-      .comb_out(fpu_comb_out)
+      .alu_cout_out(ctrl_alu_cout),
+      .imm_i_out(ctrl_imm_i),
+      .fp_a_ge_b(ctrl_fp_a_ge_b),
+      .fp_exp_diff(ctrl_fp_exp_diff),
+      .f2i_fast_a(ctrl_f2i_fast_a),
+      .f2i_fast_b(ctrl_f2i_fast_b),
+      .f2i_fast_a_val(ctrl_f2i_fast_a_val),
+      .f2i_fast_b_val(ctrl_f2i_fast_b_val)
     );
 
 `ifdef SYNTH
@@ -334,15 +323,14 @@ module tt_um_pw32i (
             instr           <= 32'h0;
             rs1_dat         <= 32'h0;
             rs2_dat         <= 32'h0;
-            op_acc          <= 32'h0;
+            op_acc          <= 33'h0;
             op_aux          <= 32'h0;
             op_z            <= 32'h0;
             iter_cnt        <= 5'd0;
-            sub_step        <= 2'd0;
+            sub_step        <= 3'd0;
             cordic_d        <= 1'b0;
             cordic_load_x   <= 1'b0;
             cordic_load_y   <= 1'b0;
-            cordic_fpu_kick <= 1'b0;
             cordic_fpu_wait <= 1'b0;
             wb_bank_we      <= 4'h0;
             wb_rd           <= 3'd0;
@@ -355,7 +343,6 @@ module tt_um_pw32i (
             pc              <= 32'h0;
             cordic_load_x   <= 1'b0;
             cordic_load_y   <= 1'b0;
-            cordic_fpu_kick <= 1'b0;
             cordic_fpu_wait <= 1'b0;
             wb_bank_we      <= 4'h0;
             wb_mem_re       <= 1'b0;
@@ -397,18 +384,83 @@ module tt_um_pw32i (
                         wb_mem_we       <= 4'h0;
                         wb_mem_addr     <= {(ADDRw - 2){1'b0}};
                         iter_cnt        <= 5'd0;
-                        sub_step        <= 2'd0;
+                        sub_step        <= 3'd0;
                         cordic_d        <= 1'b0;
                         cordic_load_x   <= 1'b0;
                         cordic_load_y   <= 1'b0;
-                        cordic_fpu_kick <= 1'b0;
                         cordic_fpu_wait <= 1'b0;
 
                         if (ctrl_is_mul) begin
-                            op_acc <= 32'h0;
+                            op_acc <= 33'h0;
                             op_aux <= (instr[6:0] == CUSTOM0_OP) ? ctrl_imm_i : rs2_dat;
-                        end else if (!ctrl_is_fpu_multi) begin
-                            cordic_load_x <= 1'b1;
+                        end else if (ctrl_is_fpu_multi) begin
+                            case (instr[31:25])
+                                FADD_F7, FSUB_F7: begin
+                                    op_acc   <= ctrl_fp_a_ge_b ? {2'b01, rs2_dat[22:0], 8'h0} : {2'b01, rs1_dat[22:0], 8'h0};
+                                    op_aux   <= ctrl_fp_a_ge_b ? {9'b01, rs1_dat[22:0]} : {9'b01, rs2_dat[22:0]};
+                                    op_z     <= {20'h0, (rs1_dat[31] ^ (rs2_dat[31] ^ (instr[31:25] == FSUB_F7))),
+                                                 (ctrl_fp_a_ge_b ? rs1_dat[31] : (rs2_dat[31] ^ (instr[31:25] == FSUB_F7))),
+                                                 (ctrl_fp_a_ge_b ? {2'b00, rs1_dat[30:23]} : {2'b00, rs2_dat[30:23]})};
+                                    iter_cnt <= (ctrl_fp_exp_diff >= 8'd27) ? 5'd27 : ctrl_fp_exp_diff[4:0];
+                                    sub_step <= 3'd1;
+                                end
+                                FMUL_F7: begin
+                                    op_acc   <= {10'b01, rs2_dat[22:0]};
+                                    op_aux   <= 32'h0;
+                                    op_z     <= {21'h0, (rs1_dat[31] ^ rs2_dat[31]),
+                                                 ($signed({2'b00, rs1_dat[30:23]}) + $signed({2'b00, rs2_dat[30:23]}) - 10'sd127)};
+                                    sub_step <= 3'd2;
+                                end
+                                FDIV_F7: begin
+                                    op_acc   <= 33'h0;
+                                    op_aux   <= {9'b01, rs1_dat[22:0]};
+                                    op_z     <= {21'h0, (rs1_dat[31] ^ rs2_dat[31]),
+                                                 ($signed({2'b00, rs1_dat[30:23]}) - $signed({2'b00, rs2_dat[30:23]}) + 10'sd127)};
+                                    sub_step <= 3'd3;
+                                end
+                                FCVT_WS_F7: begin
+                                    op_acc   <= {10'h0, 1'b1, rs1_dat[22:0]};
+                                    op_z     <= {21'h0, (!instr[20] & rs1_dat[31]), ($signed({2'b00, rs1_dat[30:23]}) - 10'sd150)};
+                                    sub_step <= 3'd4;
+                                end
+                                default: begin
+                                    op_acc   <= {1'b0, rs1_dat};
+                                    op_z     <= {21'h0, (!instr[20] & rs1_dat[31]), 10'sd158};
+                                    sub_step <= (!instr[20] & rs1_dat[31]) ? 3'd5 : 3'd6;
+                                end
+                            endcase
+                        end else begin
+                            if (instr[14:12] == COS_F3 || instr[14:12] == SIN_F3) begin
+                                if (ctrl_f2i_fast_a) begin
+                                    op_acc <= 33'h0000_9B75;
+                                    op_aux <= 32'h0;
+                                    op_z   <= ctrl_f2i_fast_a_val;
+                                end else begin
+                                    op_acc        <= {10'h0, 1'b1, rs1_dat[22:0]};
+                                    op_z          <= {21'h0, rs1_dat[31], ($signed({2'b00, rs1_dat[30:23]}) - 10'sd134)};
+                                    cordic_load_x <= 1'b1;
+                                    sub_step      <= 3'd4;
+                                end
+                            end else begin
+                                if (ctrl_f2i_fast_a) begin
+                                    if (ctrl_f2i_fast_b) begin
+                                        op_acc <= {1'b0, ctrl_f2i_fast_a_val};
+                                        op_aux <= ctrl_f2i_fast_b_val;
+                                        op_z   <= 32'h0;
+                                    end else begin
+                                        op_aux        <= ctrl_f2i_fast_a_val;
+                                        op_acc        <= {10'h0, 1'b1, rs2_dat[22:0]};
+                                        op_z          <= {21'h0, rs2_dat[31], ($signed({2'b00, rs2_dat[30:23]}) - 10'sd134)};
+                                        cordic_load_y <= 1'b1;
+                                        sub_step      <= 3'd4;
+                                    end
+                                end else begin
+                                    op_acc        <= {10'h0, 1'b1, rs1_dat[22:0]};
+                                    op_z          <= {21'h0, rs1_dat[31], ($signed({2'b00, rs1_dat[30:23]}) - 10'sd134)};
+                                    cordic_load_x <= 1'b1;
+                                    sub_step      <= 3'd4;
+                                end
+                            end
                         end
 
                         state <= MULTI_EXEC;
@@ -419,71 +471,165 @@ module tt_um_pw32i (
                         wb_mem_re   <= ctrl_mem_re;
                         wb_mem_we   <= ctrl_mem_we;
                         wb_mem_addr <= ctrl_mem_addr;
-                        wb_reg_dat  <= ctrl_is_fpu_comb ? fpu_comb_out : ctrl_reg_dat;
+                        wb_reg_dat  <= ctrl_reg_dat;
                         state       <= ctrl_mem_re ? MEM_ACCESS : WRITEBACK;
                     end
                 end
 
                 MULTI_EXEC: begin
-                    cordic_fpu_kick <= 1'b0;
+                    if (ctrl_is_fpu_multi || cordic_load_x || cordic_load_y || cordic_fpu_wait) begin
+                        case (sub_step)
+                            3'd1: begin
+                                if (iter_cnt == 5'd27 || iter_cnt == 5'd0) begin
+                                    op_acc   <= ctrl_alu_sum;
+                                    sub_step <= 3'd6;
+                                end else begin
+                                    op_acc   <= {1'b0, op_acc[32:7], op_acc[6] | op_acc[5], 5'b0};
+                                    iter_cnt <= iter_cnt - 5'd1;
+                                end
+                            end
 
-                    if (ctrl_is_fpu_multi || cordic_fpu_wait) begin
-                        if (fpu_done) begin
-                            wb_reg_dat      <= fpu_out;
-                            cordic_fpu_wait <= 1'b0;
-                            state           <= WRITEBACK;
-                        end
+                            3'd2: begin
+                                if (iter_cnt == 5'd23) begin
+                                    if (mul_prod48[47]) begin
+                                        op_z[9:0] <= op_z[9:0] + 10'd1;
+                                        op_acc    <= {1'b0, mul_prod48[47:17], |mul_prod48[16:0]};
+                                    end else begin
+                                        op_acc    <= {1'b0, mul_prod48[46:16], |mul_prod48[15:0]};
+                                    end
+                                    sub_step <= 3'd7;
+                                end else begin
+                                    op_aux   <= {7'h0, 1'b0, ctrl_alu_sum[24:1]};
+                                    op_acc   <= {9'h0, ctrl_alu_sum[0], op_acc[23:1]};
+                                    iter_cnt <= iter_cnt + 5'd1;
+                                end
+                            end
+
+                            3'd3: begin
+                                if (iter_cnt == 5'd26) begin
+                                    op_acc   <= {1'b0, div_q_next, 4'b0, (div_sub != 25'h0)};
+                                    sub_step <= 3'd6;
+                                end else begin
+                                    op_aux   <= {7'h0, div_sub[23:0], 1'b0};
+                                    op_acc   <= {6'h0, div_q_next};
+                                    iter_cnt <= iter_cnt + 5'd1;
+                                end
+                            end
+
+                            3'd4: begin
+                                if ($signed(op_z[9:0]) > 10'sd0) begin
+                                    op_acc    <= {op_acc[31:0], 1'b0};
+                                    op_z[9:0] <= op_z[9:0] - 10'd1;
+                                end else if ($signed(op_z[9:0]) < 10'sd0) begin
+                                    op_acc    <= {1'b0, op_acc[32:1]};
+                                    op_z[9:0] <= op_z[9:0] + 10'd1;
+                                end else if (cordic_load_x) begin
+                                    cordic_load_x <= 1'b0;
+                                    if (instr[14:12] == COS_F3 || instr[14:12] == SIN_F3) begin
+                                        op_acc   <= 33'h0000_9B75;
+                                        op_aux   <= 32'h0;
+                                        op_z     <= ctrl_reg_dat;
+                                        sub_step <= 3'd0;
+                                    end else if (ctrl_f2i_fast_b) begin
+                                        op_acc   <= {1'b0, ctrl_reg_dat};
+                                        op_aux   <= ctrl_f2i_fast_b_val;
+                                        op_z     <= 32'h0;
+                                        sub_step <= 3'd0;
+                                    end else begin
+                                        op_aux        <= ctrl_reg_dat;
+                                        op_acc        <= {10'h0, 1'b1, rs2_dat[22:0]};
+                                        op_z          <= {21'h0, rs2_dat[31], ($signed({2'b00, rs2_dat[30:23]}) - 10'sd134)};
+                                        cordic_load_y <= 1'b1;
+                                        sub_step      <= 3'd4;
+                                    end
+                                end else if (cordic_load_y) begin
+                                    cordic_load_y <= 1'b0;
+                                    op_acc        <= {1'b0, op_aux};
+                                    op_aux        <= ctrl_reg_dat;
+                                    op_z          <= 32'h0;
+                                    sub_step      <= 3'd0;
+                                end else begin
+                                    wb_reg_dat <= ctrl_reg_dat;
+                                    state      <= WRITEBACK;
+                                end
+                            end
+
+                            3'd5: begin
+                                op_acc   <= {1'b0, ctrl_alu_sum[31:0]};
+                                sub_step <= 3'd6;
+                            end
+
+                            3'd6: begin
+                                if (op_acc == 33'h0) begin
+                                    wb_reg_dat      <= 32'h0;
+                                    cordic_fpu_wait <= 1'b0;
+                                    state           <= WRITEBACK;
+                                end else if (op_acc[32]) begin
+                                    op_acc    <= {1'b0, op_acc[32:2], op_acc[1] | op_acc[0]};
+                                    op_z[9:0] <= op_z[9:0] + 10'd1;
+                                    sub_step  <= 3'd7;
+                                end else if ($signed(op_z[9:0]) <= 10'sd0) begin
+                                    wb_reg_dat      <= {op_z[10], 31'h0};
+                                    cordic_fpu_wait <= 1'b0;
+                                    state           <= WRITEBACK;
+                                end else if (!op_acc[31]) begin
+                                    op_acc    <= {op_acc[31:0], 1'b0};
+                                    op_z[9:0] <= op_z[9:0] - 10'd1;
+                                end else begin
+                                    sub_step <= 3'd7;
+                                end
+                            end
+
+                            3'd7: begin
+                                wb_reg_dat      <= ctrl_reg_dat;
+                                cordic_fpu_wait <= 1'b0;
+                                state           <= WRITEBACK;
+                            end
+
+                            default: begin
+                                state <= HALT;
+                            end
+                        endcase
                     end else if (ctrl_is_mul) begin
                         if (op_aux[0])
-                            op_acc <= ctrl_alu_sum;
+                            op_acc <= {1'b0, ctrl_alu_sum[31:0]};
 
                         if (op_aux[31:1] == 31'h0 || iter_cnt == 5'd31) begin
-                            wb_reg_dat <= op_aux[0] ? ctrl_alu_sum : op_acc;
+                            wb_reg_dat <= op_aux[0] ? ctrl_alu_sum[31:0] : op_acc[31:0];
                             state      <= WRITEBACK;
                         end else begin
                             op_aux   <= {1'b0, op_aux[31:1]};
                             iter_cnt <= iter_cnt + 5'd1;
                         end
-                    end else if (cordic_load_x) begin
-                        if (fpu_done) begin
-                            cordic_load_x <= 1'b0;
-                            if (instr[14:12] == COS_F3 || instr[14:12] == SIN_F3) begin
-                                op_acc <= 32'h0000_9B75;
-                                op_aux <= 32'h0;
-                                op_z   <= fpu_out;
-                            end else begin
-                                op_acc          <= fpu_out;
-                                op_z            <= 32'h0;
-                                cordic_load_y   <= 1'b1;
-                                cordic_fpu_kick <= 1'b1;
-                            end
-                        end
-                    end else if (cordic_load_y) begin
-                        if (fpu_done) begin
-                            op_aux        <= fpu_out;
-                            cordic_load_y <= 1'b0;
-                        end
                     end else begin
                         case (sub_step)
-                            2'd0: begin
+                            3'd0: begin
                                 cordic_d   <= ctrl_cordic_d_now;
-                                wb_reg_dat <= ctrl_alu_sum;
-                                sub_step   <= 2'd1;
+                                wb_reg_dat <= ctrl_alu_sum[31:0];
+                                sub_step   <= 3'd1;
                             end
 
-                            2'd1: begin
-                                op_aux   <= ctrl_alu_sum;
-                                op_acc   <= wb_reg_dat;
-                                sub_step <= 2'd2;
+                            3'd1: begin
+                                op_aux   <= ctrl_alu_sum[31:0];
+                                op_acc   <= {1'b0, wb_reg_dat};
+                                sub_step <= 3'd2;
                             end
 
-                            2'd2: begin
-                                op_z     <= ctrl_alu_sum;
-                                sub_step <= 2'd0;
+                            3'd2: begin
+                                op_z     <= ctrl_alu_sum[31:0];
+                                sub_step <= 3'd0;
 
                                 if (iter_cnt == 5'd15) begin
-                                    cordic_fpu_kick <= 1'b1;
-                                    cordic_fpu_wait <= 1'b1;
+                                    iter_cnt <= 5'd0;
+                                    if (cordic_res_q == 32'h0) begin
+                                        wb_reg_dat <= 32'h0;
+                                        state      <= WRITEBACK;
+                                    end else begin
+                                        op_acc          <= {1'b0, cordic_res_q};
+                                        op_z            <= {21'h0, cordic_res_q[31], 10'sd142};
+                                        cordic_fpu_wait <= 1'b1;
+                                        sub_step        <= cordic_res_q[31] ? 3'd5 : 3'd6;
+                                    end
                                 end else begin
                                     iter_cnt <= iter_cnt + 5'd1;
                                 end
