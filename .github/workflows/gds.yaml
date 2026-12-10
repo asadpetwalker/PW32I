@@ -18,48 +18,6 @@ jobs:
         with:
           pdk: gf180mcuD
 
-      - name: Generate global placement timelapse GIF
-        run: |
-          set -e
-          mkdir -p gpl_frames
-
-          ODB_FILE=$(find runs -name "tt_um_pw32i.odb" | sort | tail -n 1)
-          if [ -z "$ODB_FILE" ]; then
-            echo "Could not find tt_um_pw32i.odb under runs/"
-            ls -la runs || true
-            exit 1
-          fi
-          echo "Using ODB: $ODB_FILE"
-
-          cat <<EOF > gpl_timelapse.tcl
-          read_db $ODB_FILE
-          global_placement_debug -update 5 -pause 1000000 \
-              -generate_images -images_path gpl_frames
-          global_placement -density 0.6
-          exit
-          EOF
-
-          sudo apt-get update && sudo apt-get install -y ffmpeg xvfb
-
-          if command -v openroad >/dev/null 2>&1; then
-            xvfb-run -a openroad gpl_timelapse.tcl
-          else
-            echo "openroad not found directly on PATH; check how tt-gds-action exposes openroad"
-            exit 1
-          fi
-
-          ls -la gpl_frames
-          ffmpeg -y -framerate 10 -pattern_type glob -i 'gpl_frames/*.png' \
-            -vf "scale=1280:-1:flags=lanczos" gpl_timelapse.gif
-
-      - name: Upload placement GIF artifact
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: tt_um_pw32i-placement-timelapse
-          path: gpl_timelapse.gif
-          if-no-files-found: ignore
-
   precheck:
     needs: gds
     runs-on: ubuntu-24.04
