@@ -9,6 +9,12 @@ module Controller (
     input wire [31:0] rs2_dat,
     input wire [31:0] pc,
     input wire [31:0] mem_dat_in,
+    input wire [31:0] op_acc,
+    input wire [31:0] op_aux,
+    input wire [31:0] op_z,
+    input wire [4:0]  iter_cnt,
+    input wire [1:0]  sub_step,
+    input wire        cordic_d,
 
     output reg                  reg_we,
     output reg  [3:0]           mem_we,
@@ -16,7 +22,12 @@ module Controller (
     output reg                  halt,
     output reg  [(ADDRw - 3):0] mem_addr,
     output reg  [31:0]          reg_dat,
-    output reg  [31:0]          next_pc
+    output reg  [31:0]          next_pc,
+    output wire                 is_multi,
+    output wire                 is_mul,
+    output wire                 cordic_d_now,
+    output wire [31:0]          alu_sum_out,
+    output wire [31:0]          imm_i_out
 );
 
     wire [6:0] opcode = instr[6:0];
@@ -29,10 +40,62 @@ module Controller (
     wire [31:0] imm_u = {instr[31:12], 12'h0};
     wire [31:0] imm_j = {{12{instr[31]}}, instr[19:12], instr[20], instr[30:21], 1'b0};
 
-    wire [4:0]  shamt   = (opcode == OP_IMM_OP) ? instr[24:20] : rs2_dat[4:0];
-    wire        is_sub  = (opcode == OP_REG_OP) && (funct3 == SUB_F3) && (funct7 == SUB_F7);
-    wire [31:0] alu_b   = (opcode == STORE_OP) ? imm_s : ((opcode == OP_REG_OP) ? (is_sub ? ~rs2_dat : rs2_dat) : imm_i);
-    wire [31:0] alu_sum = rs1_dat + alu_b + {31'h0, is_sub};
+    wire is_mul_op   = ((opcode == OP_REG_OP) && (funct3 == ADD_F3) && (funct7 == MUL_F7)) ||
+                       ((opcode == CUSTOM0_OP) && (funct3 == MULI_F3));
+    wire is_cordic   = (opcode == CUSTOM0_OP) &&
+                       (funct3 == COS_F3 || funct3 == SIN_F3 || funct3 == ATAN2_F3 || funct3 == HYPOT_F3);
+    wire is_vec_mode = (opcode == CUSTOM0_OP) && (funct3 == ATAN2_F3 || funct3 == HYPOT_F3);
+    wire in_multi    = (state == MULTI_EXEC);
+
+    assign is_mul       = is_mul_op;
+    assign is_multi     = is_mul_op || is_cordic;
+    assign imm_i_out    = imm_i;
+    assign cordic_d_now = is_vec_mode ? ~op_aux[31] : op_z[31];
+
+    reg [15:0] atan_lut;
+    always @(*) begin
+        case (iter_cnt[3:0])
+            4'd0:  atan_lut = 16'hC910;
+            4'd1:  atan_lut = 16'h76B2;
+            4'd2:  atan_lut = 16'h3EB7;
+            4'd3:  atan_lut = 16'h1FD6;
+            4'd4:  atan_lut = 16'h0FFB;
+            4'd5:  atan_lut = 16'h07FF;
+            4'd6:  atan_lut = 16'h0400;
+            4'd7:  atan_lut = 16'h0200;
+            4'd8:  atan_lut = 16'h0100;
+            4'd9:  atan_lut = 16'h0080;
+            4'd10: atan_lut = 16'h0040;
+            4'd11: atan_lut = 16'h0020;
+            4'd12: atan_lut = 16'h0010;
+            4'd13: atan_lut = 16'h0008;
+            4'd14: atan_lut = 16'h0004;
+            4'd15: atan_lut = 16'h0002;
+        endcase
+    end
+
+    wire [4:0]  shamt   = in_multi ? iter_cnt : ((opcode == OP_IMM_OP) ? instr[24:20] : rs2_dat[4:0]);
+    wire        is_sub  = !in_multi ? ((opcode == OP_REG_OP) && (funct3 == SUB_F3) && (funct7 == SUB_F7)) :
+                          is_mul_op ? 1'b0 :
+                          (sub_step == 2'd0) ? ~cordic_d_now :
+                          (sub_step == 2'd1) ? cordic_d      : ~cordic_d;
+
+    wire [31:0]        shift_l     = rs1_dat << shamt;
+    wire [31:0]        shift_r_in  = in_multi ? ((sub_step == 2'd0) ? op_aux : op_acc) : rs1_dat;
+    wire               shift_arith = in_multi ? 1'b1 : funct7[5];
+    wire signed [32:0] shift_r_ext = $signed({shift_arith & shift_r_in[31], shift_r_in}) >>> shamt;
+    wire [31:0]        shift_r     = shift_r_ext[31:0];
+
+    wire [31:0] alu_a   = !in_multi ? rs1_dat :
+                          is_mul_op ? op_acc  :
+                          (sub_step == 2'd0) ? op_acc :
+                          (sub_step == 2'd1) ? op_aux : op_z;
+    wire [31:0] alu_b_i = (opcode == STORE_OP) ? imm_s : ((opcode == OP_REG_OP) ? rs2_dat : imm_i);
+    wire [31:0] alu_b_m = is_mul_op ? shift_l : ((sub_step == 2'd2) ? {16'h0, atan_lut} : shift_r);
+    wire [31:0] alu_b   = is_sub ? ~(in_multi ? alu_b_m : alu_b_i) : (in_multi ? alu_b_m : alu_b_i);
+    wire [31:0] alu_sum = alu_a + alu_b + {31'h0, is_sub};
+
+    assign alu_sum_out = alu_sum;
 
     wire [31:0] pc_plus_imm = pc + ((opcode == AUIPC) ? imm_u : ((opcode == JAL) ? imm_j : imm_b));
     wire [31:0] pc_plus_4   = pc + 32'd4;
@@ -41,9 +104,6 @@ module Controller (
     wire        cmp_eq  = (rs1_dat == cmp_b);
     wire        cmp_lt  = ($signed(rs1_dat) < $signed(cmp_b));
     wire        cmp_ltu = (rs1_dat < cmp_b);
-
-    wire [31:0] shift_l = rs1_dat << shamt;
-    wire [31:0] shift_r = funct7[5] ? ($signed(rs1_dat) >>> shamt) : (rs1_dat >> shamt);
 
     reg [7:0]  load_byte;
     reg [15:0] load_half;
@@ -158,7 +218,7 @@ module Controller (
                     end
                     SRLI_F3: begin
                         if (funct7 == SRLI_F7 || funct7 == SRAI_F7) begin
-                            reg_dat = shift_r[31:0];
+                            reg_dat = shift_r;
                         end else begin
                             reg_we = 1'b0;
                             halt   = 1'b1;
@@ -176,7 +236,7 @@ module Controller (
 
                 case (funct3)
                     ADD_F3: begin
-                        if (funct7 == ADD_F7 || funct7 == SUB_F7) begin
+                        if (funct7 == ADD_F7 || funct7 == SUB_F7 || funct7 == MUL_F7) begin
                             reg_dat = alu_sum;
                         end else begin
                             reg_we = 1'b0;
@@ -217,7 +277,7 @@ module Controller (
                     end
                     SRL_F3: begin
                         if (funct7 == SRL_F7 || funct7 == SRA_F7) begin
-                            reg_dat = shift_r[31:0];
+                            reg_dat = shift_r;
                         end else begin
                             reg_we = 1'b0;
                             halt   = 1'b1;
@@ -243,6 +303,17 @@ module Controller (
                         reg_we = 1'b0;
                         halt   = 1'b1;
                     end
+                endcase
+            end
+
+            CUSTOM0_OP: begin
+                case (funct3)
+                    MULI_F3,
+                    COS_F3,
+                    SIN_F3,
+                    ATAN2_F3,
+                    HYPOT_F3: reg_we = 1'b1;
+                    default:  halt   = 1'b1;
                 endcase
             end
 

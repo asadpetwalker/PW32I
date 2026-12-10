@@ -13,6 +13,7 @@ localparam HALT       = 3'h3;
 localparam WRITEBACK  = 3'h4;
 localparam MEM_ACCESS = 3'h5;
 localparam LOAD_WB    = 3'h6;
+localparam MULTI_EXEC = 3'h7;
 
 // Default RV32I OPCODES
 
@@ -75,6 +76,8 @@ localparam ADD_F7      = 7'h00; // [OP_REG_OP + ADD_F3 funct7] rs1 + rs2 -> rd
 localparam SUB_F3      = 3'h0;  // [OP_REG_OP funct3] add/sub (selected by funct7)
 localparam SUB_F7      = 7'h20; // [OP_REG_OP + SUB_F3 funct7] rs1 - rs2 -> rd
 
+localparam MUL_F7      = 7'h01;
+
 localparam SLL_F3      = 3'h1;  // [OP_REG_OP funct3] shift left logical register
 localparam SLL_F7      = 7'h00; // [OP_REG_OP + SLL_F3 funct7] rs1 << rs2[4:0] -> rd
 
@@ -98,6 +101,13 @@ localparam OR_F7       = 7'h00; // [OP_REG_OP + OR_F3 funct7] rs1 | rs2 -> rd
 
 localparam AND_F3      = 3'h7;  // [OP_REG_OP funct3] bitwise AND register
 localparam AND_F7      = 7'h00; // [OP_REG_OP + AND_F3 funct7] rs1 & rs2 -> rd
+
+localparam CUSTOM0_OP  = 7'h0B;
+localparam MULI_F3     = 3'h0;
+localparam COS_F3      = 3'h1;
+localparam SIN_F3      = 3'h2;
+localparam ATAN2_F3    = 3'h3;
+localparam HYPOT_F3    = 3'h4;
 
 // SYSTEM (opcode 7'h73, funct3 3'h0, funct12 inst[31:20])
 localparam SYSTEM_OP   = 7'h73;   // system/environment trap group

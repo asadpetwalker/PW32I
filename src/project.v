@@ -50,6 +50,12 @@ module tt_um_pw32i (
     reg  [31:0] instr;
     reg  [31:0] rs1_dat;
     reg  [31:0] rs2_dat;
+    reg  [31:0] op_acc;
+    reg  [31:0] op_aux;
+    reg  [31:0] op_z;
+    reg  [4:0]  iter_cnt;
+    reg  [1:0]  sub_step;
+    reg         cordic_d;
 
     reg  [3:0]           wb_bank_we;
     reg  [2:0]           wb_rd;
@@ -65,6 +71,11 @@ module tt_um_pw32i (
     wire [(ADDRw - 3):0]  ctrl_mem_addr;
     wire [31:0]           ctrl_reg_dat;
     wire [31:0]           ctrl_next_pc;
+    wire                  ctrl_is_multi;
+    wire                  ctrl_is_mul;
+    wire                  ctrl_cordic_d_now;
+    wire [31:0]           ctrl_alu_sum;
+    wire [31:0]           ctrl_imm_i;
 
     wire [31:0] rs1_b0 = (sram_q_word[17:15] == 3'd0) ? 32'h0 : regs_b0[sram_q_word[17:15]];
     wire [31:0] rs1_b1 = regs_b1[sram_q_word[17:15]];
@@ -98,13 +109,24 @@ module tt_um_pw32i (
       .rs2_dat(rs2_dat),
       .pc(pc),
       .mem_dat_in(sram_q_word),
+      .op_acc(op_acc),
+      .op_aux(op_aux),
+      .op_z(op_z),
+      .iter_cnt(iter_cnt),
+      .sub_step(sub_step),
+      .cordic_d(cordic_d),
       .reg_we(ctrl_reg_we),
       .mem_we(ctrl_mem_we),
       .mem_re(ctrl_mem_re),
       .halt(ctrl_halt),
       .mem_addr(ctrl_mem_addr),
       .reg_dat(ctrl_reg_dat),
-      .next_pc(ctrl_next_pc)
+      .next_pc(ctrl_next_pc),
+      .is_multi(ctrl_is_multi),
+      .is_mul(ctrl_is_mul),
+      .cordic_d_now(ctrl_cordic_d_now),
+      .alu_sum_out(ctrl_alu_sum),
+      .imm_i_out(ctrl_imm_i)
     );
 
 `ifdef SYNTH
@@ -273,6 +295,12 @@ module tt_um_pw32i (
             instr       <= 32'h0;
             rs1_dat     <= 32'h0;
             rs2_dat     <= 32'h0;
+            op_acc      <= 32'h0;
+            op_aux      <= 32'h0;
+            op_z        <= 32'h0;
+            iter_cnt    <= 5'd0;
+            sub_step    <= 2'd0;
+            cordic_d    <= 1'b0;
             wb_bank_we  <= 4'h0;
             wb_rd       <= 3'd0;
             wb_mem_re   <= 1'b0;
@@ -314,6 +342,33 @@ module tt_um_pw32i (
                 EXECUTE: begin
                     if (ctrl_halt) begin
                         state <= HALT;
+                    end else if (ctrl_is_multi) begin
+                        pc          <= ctrl_next_pc;
+                        wb_bank_we  <= (instr[11:7] != 5'd0) ? (4'b0001 << instr[11:10]) : 4'h0;
+                        wb_rd       <= instr[9:7];
+                        wb_mem_re   <= 1'b0;
+                        wb_mem_we   <= 4'h0;
+                        wb_mem_addr <= {(ADDRw - 2){1'b0}};
+                        iter_cnt    <= 5'd0;
+                        sub_step    <= 2'd0;
+                        cordic_d    <= 1'b0;
+
+                        if (ctrl_is_mul) begin
+                            op_acc <= 32'h0;
+                            op_aux <= (instr[6:0] == CUSTOM0_OP) ? ctrl_imm_i : rs2_dat;
+                        end else begin
+                            if (instr[14:12] == COS_F3 || instr[14:12] == SIN_F3) begin
+                                op_acc <= 32'h0000_9B75;
+                                op_aux <= 32'h0;
+                                op_z   <= rs1_dat;
+                            end else begin
+                                op_acc <= rs1_dat;
+                                op_aux <= rs2_dat;
+                                op_z   <= 32'h0;
+                            end
+                        end
+
+                        state <= MULTI_EXEC;
                     end else begin
                         pc          <= ctrl_next_pc;
                         wb_bank_we  <= ((ctrl_reg_we || ctrl_mem_re) && (instr[11:7] != 5'd0)) ? (4'b0001 << instr[11:10]) : 4'h0;
@@ -323,6 +378,55 @@ module tt_um_pw32i (
                         wb_mem_addr <= ctrl_mem_addr;
                         wb_reg_dat  <= ctrl_reg_dat;
                         state       <= ctrl_mem_re ? MEM_ACCESS : WRITEBACK;
+                    end
+                end
+
+                MULTI_EXEC: begin
+                    if (ctrl_is_mul) begin
+                        if (op_aux[0])
+                            op_acc <= ctrl_alu_sum;
+
+                        if (op_aux[31:1] == 31'h0 || iter_cnt == 5'd31) begin
+                            wb_reg_dat <= op_aux[0] ? ctrl_alu_sum : op_acc;
+                            state      <= WRITEBACK;
+                        end else begin
+                            op_aux   <= {1'b0, op_aux[31:1]};
+                            iter_cnt <= iter_cnt + 5'd1;
+                        end
+                    end else begin
+                        case (sub_step)
+                            2'd0: begin
+                                cordic_d   <= ctrl_cordic_d_now;
+                                wb_reg_dat <= ctrl_alu_sum;
+                                sub_step   <= 2'd1;
+                            end
+
+                            2'd1: begin
+                                op_aux   <= ctrl_alu_sum;
+                                op_acc   <= wb_reg_dat;
+                                sub_step <= 2'd2;
+                            end
+
+                            2'd2: begin
+                                op_z     <= ctrl_alu_sum;
+                                sub_step <= 2'd0;
+
+                                if (iter_cnt == 5'd15) begin
+                                    case (instr[14:12])
+                                        COS_F3, HYPOT_F3: wb_reg_dat <= op_acc;
+                                        SIN_F3:           wb_reg_dat <= op_aux;
+                                        default:          wb_reg_dat <= ctrl_alu_sum;
+                                    endcase
+                                    state <= WRITEBACK;
+                                end else begin
+                                    iter_cnt <= iter_cnt + 5'd1;
+                                end
+                            end
+
+                            default: begin
+                                state <= HALT;
+                            end
+                        endcase
                     end
                 end
 
