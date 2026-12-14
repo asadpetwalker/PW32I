@@ -1,11 +1,4 @@
 {
-  "meta": {
-    "flow": "Classic",
-    "substituting_steps": {
-      "Magic.WriteLEF": "OpenROAD.WriteLEF"
-    }
-  },
-
   "PL_TARGET_DENSITY_PCT": 60,
   "GPL_CELL_PADDING": 1,
   "DPL_CELL_PADDING": 1,
@@ -47,7 +40,7 @@
   "MACROS": {
     "SP6TRBlock_256x16": {
       "gds": [
-        "dir::128x8dp_3v3r/saad_macros.gds"
+        "dir::saad_macros.gds"
       ],
       "lef": [
         "dir::saad_macros.lef"
@@ -92,5 +85,6 @@
   "PDN_VPITCH": 38.87,
   "RUN_CTS": 1,
   "PDN_MULTILAYER": 0,
-  "MAGIC_DEF_LABELS": 0
+  "MAGIC_DEF_LABELS": 0,
+  "MAGIC_WRITE_LEF_PINONLY": 1
 }

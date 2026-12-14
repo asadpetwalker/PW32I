@@ -195,7 +195,7 @@ module tt_um_pw32i (
     always @(*) begin
         sram_we_lo = 2'b00;
         sram_we_hi = 2'b00;
-        sram_addr  = 8'h00;
+        sram_addr  = spi_ram_addr[ADDRw - 1:2];
         sram_d_lo  = 16'h0000;
         sram_d_hi  = 16'h0000;
 
@@ -210,20 +210,22 @@ module tt_um_pw32i (
                 2'b10: sram_we_hi = 2'b01;
                 2'b11: sram_we_hi = 2'b10;
             endcase
-        end else if (execute_mode && state != HALT) begin
+        end else if (execute_mode) begin
             sram_addr = pc[ADDRw - 1:2];
 
-            if (state == MEM_ACCESS || (state == WRITEBACK && wb_mem_re) || state == LOAD_WB) begin
-                sram_addr = wb_mem_addr;
-            end else if (state == WRITEBACK && |wb_mem_we) begin
-                sram_addr  = wb_mem_addr;
-                sram_we_lo = wb_mem_we[1:0];
-                sram_we_hi = wb_mem_we[3:2];
-                sram_d_lo  = {(wb_mem_we == 4'b0010) ? rs2_dat[7:0] : rs2_dat[15:8],
-                              rs2_dat[7:0]};
-                sram_d_hi  = {(wb_mem_we == 4'b1111) ? rs2_dat[31:24] :
-                              (wb_mem_we == 4'b1100) ? rs2_dat[15:8]  : rs2_dat[7:0],
-                              (wb_mem_we == 4'b1111) ? rs2_dat[23:16] : rs2_dat[7:0]};
+            if (state != HALT) begin
+                if (state == MEM_ACCESS || (state == WRITEBACK && wb_mem_re) || state == LOAD_WB) begin
+                    sram_addr = wb_mem_addr;
+                end else if (state == WRITEBACK && |wb_mem_we) begin
+                    sram_addr  = wb_mem_addr;
+                    sram_we_lo = wb_mem_we[1:0];
+                    sram_we_hi = wb_mem_we[3:2];
+                    sram_d_lo  = {(wb_mem_we == 4'b0010) ? rs2_dat[7:0] : rs2_dat[15:8],
+                                  rs2_dat[7:0]};
+                    sram_d_hi  = {(wb_mem_we == 4'b1111) ? rs2_dat[31:24] :
+                                  (wb_mem_we == 4'b1100) ? rs2_dat[15:8]  : rs2_dat[7:0],
+                                  (wb_mem_we == 4'b1111) ? rs2_dat[23:16] : rs2_dat[7:0]};
+                end
             end
         end
     end
@@ -422,9 +424,7 @@ module tt_um_pw32i (
                         wb_mem_we   <= ctrl_mem_we;
                         wb_mem_addr <= ctrl_mem_addr;
                         wb_reg_dat  <= ctrl_reg_dat;
-                        // NOTE: If SP6TRBlock_256x16 silicon writes to a_latch instead of a,
-                        // change to: state <= (ctrl_mem_re || |ctrl_mem_we) ? MEM_ACCESS : WRITEBACK;
-                        state       <= ctrl_mem_re ? MEM_ACCESS : WRITEBACK;
+                        state       <= (ctrl_mem_re || |ctrl_mem_we) ? MEM_ACCESS : WRITEBACK;
                     end
                 end
 
