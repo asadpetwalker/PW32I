@@ -27,7 +27,7 @@ localparam JAL   = 7'h6F; // PC + imm -> pc, PC + 4 -> rd
 // OPCODE, FUNCT3
 localparam JALR_OP     = 7'h67; // (rs1 + imm) & ~1 -> pc, PC + 4 -> rd
 localparam JALR_F3     = 3'h0;  // [JALR_OP funct3] jump and link register
-        
+
 localparam BRANCH_OP   = 7'h63; // conditional branch group (selected by funct3)
 localparam BEQ_F3      = 3'h0;  // [BRANCH_OP funct3] rs1 == rs2 -> PC + imm -> pc
 localparam BNE_F3      = 3'h1;  // [BRANCH_OP funct3] rs1 != rs2 -> PC + imm -> pc
@@ -108,28 +108,6 @@ localparam COS_F3      = 3'h1;
 localparam SIN_F3      = 3'h2;
 localparam ATAN2_F3    = 3'h3;
 localparam HYPOT_F3    = 3'h4;
-
-localparam OP_FP_OP    = 7'h53;
-localparam FADD_F7     = 7'h00;
-localparam FSUB_F7     = 7'h04;
-localparam FMUL_F7     = 7'h08;
-localparam FDIV_F7     = 7'h0C;
-localparam FSGNJ_F7    = 7'h10;
-localparam FMINMAX_F7  = 7'h14;
-localparam FCMP_F7     = 7'h50;
-localparam FCVT_WS_F7  = 7'h60;
-localparam FCVT_SW_F7  = 7'h68;
-localparam FCLASS_F7   = 7'h70;
-
-localparam FSGNJ_F3    = 3'h0;
-localparam FSGNJN_F3   = 3'h1;
-localparam FSGNJX_F3   = 3'h2;
-localparam FMIN_F3     = 3'h0;
-localparam FMAX_F3     = 3'h1;
-localparam FLE_F3      = 3'h0;
-localparam FLT_F3      = 3'h1;
-localparam FEQ_F3      = 3'h2;
-localparam FCLASS_F3   = 3'h1;
 
 // SYSTEM (opcode 7'h73, funct3 3'h0, funct12 inst[31:20])
 localparam SYSTEM_OP   = 7'h73;   // system/environment trap group
