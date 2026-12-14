@@ -1,5 +1,5 @@
 {
-  "PL_TARGET_DENSITY_PCT": 65,
+  "PL_TARGET_DENSITY_PCT": 60,
   "GPL_CELL_PADDING": 1,
   "DPL_CELL_PADDING": 1,
   "GRT_MACRO_EXTENSION": 1,
@@ -26,6 +26,8 @@
   "DIODE_ON_PORTS": "in",
   "DIODE_PADDING": 2,
 
+  "MAGIC_LEF_WRITE_USE_GDS": true,
+
   "PDN_CFG": "dir::pdn_cfg.tcl",
   "FP_MACRO_HORIZONTAL_HALO": 12,
   "FP_MACRO_VERTICAL_HALO": 14,
@@ -33,50 +35,40 @@
   "PDN_VERTICAL_HALO": 10,
 
   "PDN_MACRO_CONNECTIONS": [
-    "sram_b0 VPWR VGND VDD VSS",
-    "sram_b1 VPWR VGND VDD VSS",
-    "sram_b2 VPWR VGND VDD VSS",
-    "sram_b3 VPWR VGND VDD VSS"
+    "sram_lo VPWR VGND vdd vss",
+    "sram_hi VPWR VGND vdd vss"
   ],
 
   "MACROS": {
-    "gf180mcu_ocd_ip_sram__sram256x8m8wm1": {
+    "SP6TRBlock_256x16": {
       "gds": [
-        "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1.gds"
+        "dir::saad_macros.gds"
       ],
       "lef": [
-        "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1.lef"
+        "dir::saad_macros.lef"
       ],
       "vh": [
-        "dir::sram_bb.v"
+        "dir::sram_256x16_bb.v"
       ],
       "lib": {
         "*_tt_025C_3v30": [
-          "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1__tt_025C_3v30.lib"
+          "dir::sram_256x16.lib"
         ],
         "*_ss_125C_3v00": [
-          "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1__ss_125C_3v00.lib"
+          "dir::sram_256x16.lib"
         ],
         "*_ff_n40C_3v60": [
-          "dir::sram/cells/gf180mcu_ocd_ip_sram__sram256x8m8wm1/gf180mcu_ocd_ip_sram__sram256x8m8wm1__ff_n40C_3v60.lib"
+          "dir::sram_256x16.lib"
         ]
       },
       "instances": {
-        "sram_b0": {
+        "sram_lo": {
           "location": [15.68, 19.60],
-          "orientation": "S"
+          "orientation": "N"
         },
-        "sram_b1": {
-          "location": [341.04, 19.60],
-          "orientation": "S"
-        },
-        "sram_b2": {
-          "location": [15.68, 274.40],
-          "orientation": "S"
-        },
-        "sram_b3": {
-          "location": [341.04, 274.40],
-          "orientation": "S"
+        "sram_hi": {
+          "location": [319.76, 19.60],
+          "orientation": "N"
         }
       }
     }
@@ -96,6 +88,5 @@
   "RUN_CTS": 1,
   "PDN_MULTILAYER": 0,
   "MAGIC_DEF_LABELS": 0,
-  "MAGIC_WRITE_LEF_PINONLY": 1,
-  "MAGIC_LEF_WRITE_USE_GDS": true
+  "MAGIC_WRITE_LEF_PINONLY": 1
 }
