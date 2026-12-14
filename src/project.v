@@ -42,7 +42,6 @@ module tt_um_pw32i (
     reg  [31:0] regs_b1 [0:7];
     reg  [31:0] regs_b2 [0:7];
     reg  [31:0] regs_b3 [0:7];
-    integer i0, i1, i2, i3;
 
     reg  [2:0]  state;
     reg  [31:0] pc;
@@ -87,6 +86,10 @@ module tt_um_pw32i (
     wire [31:0]           ctrl_f2i_fast_a_val;
     wire [31:0]           ctrl_f2i_fast_b_val;
 
+    /* verilator lint_off UNUSEDSIGNAL */
+    wire _unused = &{ena, ui_in[7:4], uio_in, ctrl_alu_sum[32], 1'b0};
+    /* verilator lint_on UNUSEDSIGNAL */
+
     wire [47:0] mul_prod48    = {ctrl_alu_sum[24:0], op_acc[23:1]};
     wire [24:0] div_sub       = ctrl_alu_cout ? ctrl_alu_sum[24:0] : op_aux[24:0];
     wire [26:0] div_q_next    = {op_acc[25:0], ctrl_alu_cout};
@@ -104,7 +107,6 @@ module tt_um_pw32i (
     wire [31:0] rs2_b3 = regs_b3[sram_q_word[22:20]];
 
     wire wb_commit = (state == WRITEBACK && !wb_mem_re) || (state == LOAD_WB);
-
 
     SPIHandler spiHandle (
       .clk(clk),
@@ -230,41 +232,25 @@ module tt_um_pw32i (
         end
     end
 
-    // Register Banks
-    always @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            for (i0 = 1; i0 < 8; i0 = i0 + 1)
-                regs_b0[i0] <= 32'h0;
-        end else if (wb_commit && wb_bank_we[0] && (wb_rd != 3'd0)) begin
+    // Register Banks (synchronous write only; x0 is masked on read)
+    always @(posedge clk) begin
+        if (wb_commit && wb_bank_we[0] && (wb_rd != 3'd0))
             regs_b0[wb_rd] <= wb_reg_dat;
-        end
     end
 
-    always @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            for (i1 = 0; i1 < 8; i1 = i1 + 1)
-                regs_b1[i1] <= 32'h0;
-        end else if (wb_commit && wb_bank_we[1]) begin
+    always @(posedge clk) begin
+        if (wb_commit && wb_bank_we[1])
             regs_b1[wb_rd] <= wb_reg_dat;
-        end
     end
 
-    always @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            for (i2 = 0; i2 < 8; i2 = i2 + 1)
-                regs_b2[i2] <= 32'h0;
-        end else if (wb_commit && wb_bank_we[2]) begin
+    always @(posedge clk) begin
+        if (wb_commit && wb_bank_we[2])
             regs_b2[wb_rd] <= wb_reg_dat;
-        end
     end
 
-    always @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            for (i3 = 0; i3 < 8; i3 = i3 + 1)
-                regs_b3[i3] <= 32'h0;
-        end else if (wb_commit && wb_bank_we[3]) begin
+    always @(posedge clk) begin
+        if (wb_commit && wb_bank_we[3])
             regs_b3[wb_rd] <= wb_reg_dat;
-        end
     end
 
     // Controller Block
@@ -371,7 +357,7 @@ module tt_um_pw32i (
                                     sub_step <= 3'd3;
                                 end
                                 FCVT_WS_F7: begin
-                                    op_acc   <= {10'h0, 1'b1, rs1_dat[22:0]};
+                                    op_acc   <= {9'h0, 1'b1, rs1_dat[22:0]};
                                     op_z     <= {21'h0, (!instr[20] & rs1_dat[31]), ($signed({2'b00, rs1_dat[30:23]}) - 10'sd150)};
                                     sub_step <= 3'd4;
                                 end
@@ -388,7 +374,7 @@ module tt_um_pw32i (
                                     op_aux <= 32'h0;
                                     op_z   <= ctrl_f2i_fast_a_val;
                                 end else begin
-                                    op_acc        <= {10'h0, 1'b1, rs1_dat[22:0]};
+                                    op_acc        <= {9'h0, 1'b1, rs1_dat[22:0]};
                                     op_z          <= {21'h0, rs1_dat[31], ($signed({2'b00, rs1_dat[30:23]}) - 10'sd134)};
                                     cordic_load_x <= 1'b1;
                                     sub_step      <= 3'd4;
@@ -401,13 +387,13 @@ module tt_um_pw32i (
                                         op_z   <= 32'h0;
                                     end else begin
                                         op_aux        <= ctrl_f2i_fast_a_val;
-                                        op_acc        <= {10'h0, 1'b1, rs2_dat[22:0]};
+                                        op_acc        <= {9'h0, 1'b1, rs2_dat[22:0]};
                                         op_z          <= {21'h0, rs2_dat[31], ($signed({2'b00, rs2_dat[30:23]}) - 10'sd134)};
                                         cordic_load_y <= 1'b1;
                                         sub_step      <= 3'd4;
                                     end
                                 end else begin
-                                    op_acc        <= {10'h0, 1'b1, rs1_dat[22:0]};
+                                    op_acc        <= {9'h0, 1'b1, rs1_dat[22:0]};
                                     op_z          <= {21'h0, rs1_dat[31], ($signed({2'b00, rs1_dat[30:23]}) - 10'sd134)};
                                     cordic_load_x <= 1'b1;
                                     sub_step      <= 3'd4;
@@ -489,7 +475,7 @@ module tt_um_pw32i (
                                         sub_step <= 3'd0;
                                     end else begin
                                         op_aux        <= ctrl_reg_dat;
-                                        op_acc        <= {10'h0, 1'b1, rs2_dat[22:0]};
+                                        op_acc        <= {9'h0, 1'b1, rs2_dat[22:0]};
                                         op_z          <= {21'h0, rs2_dat[31], ($signed({2'b00, rs2_dat[30:23]}) - 10'sd134)};
                                         cordic_load_y <= 1'b1;
                                         sub_step      <= 3'd4;

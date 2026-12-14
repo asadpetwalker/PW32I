@@ -1,3 +1,5 @@
+/* verilator lint_off UNUSEDSIGNAL */
+/* verilator lint_off UNDRIVEN */
 (* blackbox *)
 module SP6TRBlock_256x16 (
     input  wire [7:0]  a,
@@ -7,3 +9,5 @@ module SP6TRBlock_256x16 (
     output wire [15:0] q
 );
 endmodule
+/* verilator lint_on UNDRIVEN */
+/* verilator lint_on UNUSEDSIGNAL */

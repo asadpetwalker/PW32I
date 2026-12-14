@@ -144,7 +144,9 @@ module Controller (
     wire [31:0]        shift_r_in  = is_shift_l ? bitrev32(rs1_dat) :
                                      (cordic_active ? ((sub_step == 3'd0) ? op_aux : op_acc[31:0]) : rs1_dat);
     wire               shift_arith = is_shift_l ? 1'b0 : (cordic_active ? 1'b1 : funct7[5]);
+    /* verilator lint_off UNUSEDSIGNAL */
     wire signed [32:0] shift_r_ext = $signed({shift_arith & shift_r_in[31], shift_r_in}) >>> shamt;
+    /* verilator lint_on UNUSEDSIGNAL */
     wire [31:0]        shift_r     = shift_r_ext[31:0];
     wire [31:0]        shift_l     = bitrev32(shift_r);
 
@@ -257,13 +259,13 @@ module Controller (
         a_inf && sa
     };
 
-    wire signed [9:0] fp_exp_r     = op_z[9:0];
-    wire              fp_res_sign  = op_z[10];
-    wire signed [9:0] fp_exp_final = alu_sum[24] ? (fp_exp_r + 10'sd1) : fp_exp_r;
+    wire signed [9:0] fp_exp_r      = op_z[9:0];
+    wire              fp_res_sign   = op_z[10];
+    wire signed [9:0] fp_exp_final  = alu_sum[24] ? (fp_exp_r + 10'sd1) : fp_exp_r;
     wire [22:0]       fp_frac_final = alu_sum[24] ? alu_sum[23:1] : alu_sum[22:0];
-    wire [31:0]       fp_round_res = (fp_exp_final >= 10'sd255) ? {fp_res_sign, 8'hFF, 23'h0} :
-                                     (fp_exp_final <= 10'sd0)   ? {fp_res_sign, 31'h0} :
-                                                                  {fp_res_sign, fp_exp_final[7:0], fp_frac_final};
+    wire [31:0]       fp_round_res  = (fp_exp_final >= 10'sd255) ? {fp_res_sign, 8'hFF, 23'h0} :
+                                      (fp_exp_final <= 10'sd0)   ? {fp_res_sign, 31'h0} :
+                                                                   {fp_res_sign, fp_exp_final[7:0], fp_frac_final};
 
     always @(*) begin
         fp_fast_done = 1'b0;
