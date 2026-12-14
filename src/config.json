@@ -47,10 +47,10 @@
   "MACROS": {
     "SP6TRBlock_256x16": {
       "gds": [
-        "dir::components/sram/macros/128x8dp_3v3r/saad_macros.gds"
+        "dir::128x8dp_3v3r/saad_macros.gds"
       ],
       "lef": [
-        "dir::components/sram/macros/128x8dp_3v3r/saad_macros.lef"
+        "dir::saad_macros.lef"
       ],
       "vh": [
         "dir::sram_256x16_bb.v"
