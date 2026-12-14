@@ -1,4 +1,11 @@
 {
+  "meta": {
+    "flow": "Classic",
+    "substituting_steps": {
+      "Magic.WriteLEF": "OpenROAD.WriteLEF"
+    }
+  },
+
   "PL_TARGET_DENSITY_PCT": 60,
   "GPL_CELL_PADDING": 1,
   "DPL_CELL_PADDING": 1,
@@ -26,8 +33,6 @@
   "DIODE_ON_PORTS": "in",
   "DIODE_PADDING": 2,
 
-  "MAGIC_LEF_WRITE_USE_GDS": true,
-
   "PDN_CFG": "dir::pdn_cfg.tcl",
   "FP_MACRO_HORIZONTAL_HALO": 12,
   "FP_MACRO_VERTICAL_HALO": 14,
@@ -42,10 +47,10 @@
   "MACROS": {
     "SP6TRBlock_256x16": {
       "gds": [
-        "dir::saad_macros.gds"
+        "dir::components/sram/macros/128x8dp_3v3r/saad_macros.gds"
       ],
       "lef": [
-        "dir::saad_macros.lef"
+        "dir::components/sram/macros/128x8dp_3v3r/saad_macros.lef"
       ],
       "vh": [
         "dir::sram_256x16_bb.v"
@@ -87,6 +92,5 @@
   "PDN_VPITCH": 38.87,
   "RUN_CTS": 1,
   "PDN_MULTILAYER": 0,
-  "MAGIC_DEF_LABELS": 0,
-  "MAGIC_WRITE_LEF_PINONLY": 1
+  "MAGIC_DEF_LABELS": 0
 }

@@ -423,7 +423,7 @@ module tt_um_pw32i (
                         wb_mem_addr <= ctrl_mem_addr;
                         wb_reg_dat  <= ctrl_reg_dat;
                         // NOTE: If SP6TRBlock_256x16 silicon writes to a_latch instead of a,
-                        // change this line to: state <= (ctrl_mem_re || |ctrl_mem_we) ? MEM_ACCESS : WRITEBACK;
+                        // change to: state <= (ctrl_mem_re || |ctrl_mem_we) ? MEM_ACCESS : WRITEBACK;
                         state       <= ctrl_mem_re ? MEM_ACCESS : WRITEBACK;
                     end
                 end
