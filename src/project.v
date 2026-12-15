@@ -283,9 +283,6 @@ module tt_um_pw32i (
             end
         end
     end
-            end
-        end
-    end
 
     // Register Banks (synchronous write only; x0 is masked on read)
     always @(posedge clk) begin
