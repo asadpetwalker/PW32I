@@ -1,13 +1,13 @@
 {
-  "PL_TARGET_DENSITY_PCT": 70,
+  "PL_TARGET_DENSITY_PCT": 68,
   "GPL_CELL_PADDING": 1,
   "DPL_CELL_PADDING": 1,
   "GRT_MACRO_EXTENSION": 1,
   "GRT_LAYER_ADJUSTMENTS": [
-    0.5,
-    0.25,
-    0.2,
+    0.7,
     0.3,
+    0.25,
+    0.15,
     0.0
   ],
   "GRT_ALLOW_CONGESTION": 1,
@@ -61,29 +61,29 @@
       "instances": {
         "sram_b0": {
           "location": [
-            11.2,
-            11.76
+            15.68,
+            19.6
           ],
           "orientation": "S"
         },
         "sram_b1": {
           "location": [
-            386.4,
-            11.76
+            758.24,
+            19.6
           ],
           "orientation": "S"
         },
         "sram_b2": {
           "location": [
-            11.2,
-            497.84
+            15.68,
+            490.0
           ],
           "orientation": "N"
         },
         "sram_b3": {
           "location": [
-            386.4,
-            497.84
+            758.24,
+            490.0
           ],
           "orientation": "N"
         }
