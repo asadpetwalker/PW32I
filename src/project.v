@@ -29,13 +29,14 @@ module tt_um_pw32i (
     wire [7:0]         spi_ram_dout;
     wire [ADDRw - 1:0] spi_ram_addr;
 
-    // SRAM signals (2 x SP6TRBlock_256x16)
-    reg  [1:0]  sram_we_lo, sram_we_hi;
-    reg  [7:0]  sram_addr;
-    reg  [15:0] sram_d_lo, sram_d_hi;
+    // SRAM signals (4 x gf180mcu_ocd_ip_sram__sram256x8m8wm1)
+    reg  [3:0] sram_cen;
+    reg  [3:0] sram_gwen;
+    reg  [7:0] sram_addr;
+    reg  [7:0] sram_d0, sram_d1, sram_d2, sram_d3;
 
-    wire [15:0] sram_q_lo, sram_q_hi;
-    wire [31:0] sram_q_word = {sram_q_hi, sram_q_lo};
+    wire [7:0]  sram_q0, sram_q1, sram_q2, sram_q3;
+    wire [31:0] sram_q_word = {sram_q3, sram_q2, sram_q1, sram_q0};
 
     // Registers
     reg  [31:0] regs_b0 [0:7];
@@ -159,75 +160,129 @@ module tt_um_pw32i (
     );
 
 `ifdef SYNTH
-    reg [15:0] sram_lo_mem [0:15];
-    reg [15:0] sram_hi_mem [0:15];
-    reg [15:0] sram_q_lo_r, sram_q_hi_r;
+    reg [7:0] sram_b0_mem [0:15];
+    reg [7:0] sram_b1_mem [0:15];
+    reg [7:0] sram_b2_mem [0:15];
+    reg [7:0] sram_b3_mem [0:15];
+    reg [7:0] sram_q0_r, sram_q1_r, sram_q2_r, sram_q3_r;
 
     always @(posedge clk) begin
-        if (sram_we_lo[0]) sram_lo_mem[sram_addr[3:0]][7:0]  <= sram_d_lo[7:0];
-        if (sram_we_lo[1]) sram_lo_mem[sram_addr[3:0]][15:8] <= sram_d_lo[15:8];
-        sram_q_lo_r <= sram_lo_mem[sram_addr[3:0]];
-
-        if (sram_we_hi[0]) sram_hi_mem[sram_addr[3:0]][7:0]  <= sram_d_hi[7:0];
-        if (sram_we_hi[1]) sram_hi_mem[sram_addr[3:0]][15:8] <= sram_d_hi[15:8];
-        sram_q_hi_r <= sram_hi_mem[sram_addr[3:0]];
+        if (!sram_cen[0]) begin
+            if (!sram_gwen[0])
+                sram_b0_mem[sram_addr[3:0]] <= sram_d0;
+            else
+                sram_q0_r <= sram_b0_mem[sram_addr[3:0]];
+        end
+        if (!sram_cen[1]) begin
+            if (!sram_gwen[1])
+                sram_b1_mem[sram_addr[3:0]] <= sram_d1;
+            else
+                sram_q1_r <= sram_b1_mem[sram_addr[3:0]];
+        end
+        if (!sram_cen[2]) begin
+            if (!sram_gwen[2])
+                sram_b2_mem[sram_addr[3:0]] <= sram_d2;
+            else
+                sram_q2_r <= sram_b2_mem[sram_addr[3:0]];
+        end
+        if (!sram_cen[3]) begin
+            if (!sram_gwen[3])
+                sram_b3_mem[sram_addr[3:0]] <= sram_d3;
+            else
+                sram_q3_r <= sram_b3_mem[sram_addr[3:0]];
+        end
     end
 
-    assign sram_q_lo = sram_q_lo_r;
-    assign sram_q_hi = sram_q_hi_r;
+    assign sram_q0 = sram_q0_r;
+    assign sram_q1 = sram_q1_r;
+    assign sram_q2 = sram_q2_r;
+    assign sram_q3 = sram_q3_r;
 `else
-    SP6TRBlock_256x16 sram_lo (
-      .clk(clk),
-      .a(sram_addr),
-      .d(sram_d_lo),
-      .we(sram_we_lo),
-      .q(sram_q_lo)
+    gf180mcu_ocd_ip_sram__sram256x8m8wm1 sram_b0 (
+      .CLK(clk),
+      .CEN(sram_cen[0]),
+      .GWEN(sram_gwen[0]),
+      .WEN(8'h00),
+      .A(sram_addr),
+      .D(sram_d0),
+      .Q(sram_q0)
     );
 
-    SP6TRBlock_256x16 sram_hi (
-      .clk(clk),
-      .a(sram_addr),
-      .d(sram_d_hi),
-      .we(sram_we_hi),
-      .q(sram_q_hi)
+    gf180mcu_ocd_ip_sram__sram256x8m8wm1 sram_b1 (
+      .CLK(clk),
+      .CEN(sram_cen[1]),
+      .GWEN(sram_gwen[1]),
+      .WEN(8'h00),
+      .A(sram_addr),
+      .D(sram_d1),
+      .Q(sram_q1)
+    );
+
+    gf180mcu_ocd_ip_sram__sram256x8m8wm1 sram_b2 (
+      .CLK(clk),
+      .CEN(sram_cen[2]),
+      .GWEN(sram_gwen[2]),
+      .WEN(8'h00),
+      .A(sram_addr),
+      .D(sram_d2),
+      .Q(sram_q2)
+    );
+
+    gf180mcu_ocd_ip_sram__sram256x8m8wm1 sram_b3 (
+      .CLK(clk),
+      .CEN(sram_cen[3]),
+      .GWEN(sram_gwen[3]),
+      .WEN(8'h00),
+      .A(sram_addr),
+      .D(sram_d3),
+      .Q(sram_q3)
     );
 `endif
 
     // RAM Write/Reader
     always @(*) begin
-        sram_we_lo = 2'b00;
-        sram_we_hi = 2'b00;
-        sram_addr  = spi_ram_addr[ADDRw - 1:2];
-        sram_d_lo  = 16'h0000;
-        sram_d_hi  = 16'h0000;
+        sram_cen  = 4'hF;
+        sram_gwen = 4'hF;
+        sram_addr = 8'h00;
+        sram_d0   = 8'h00;
+        sram_d1   = 8'h00;
+        sram_d2   = 8'h00;
+        sram_d3   = 8'h00;
 
         if (spi_mem_we) begin
             sram_addr = spi_ram_addr[ADDRw - 1:2];
-            sram_d_lo = {spi_ram_dout, spi_ram_dout};
-            sram_d_hi = {spi_ram_dout, spi_ram_dout};
+            sram_d0   = spi_ram_dout;
+            sram_d1   = spi_ram_dout;
+            sram_d2   = spi_ram_dout;
+            sram_d3   = spi_ram_dout;
 
             case (spi_ram_addr[1:0])
-                2'b00: sram_we_lo = 2'b01;
-                2'b01: sram_we_lo = 2'b10;
-                2'b10: sram_we_hi = 2'b01;
-                2'b11: sram_we_hi = 2'b10;
+                2'b00: begin sram_cen = 4'b1110; sram_gwen = 4'b1110; end
+                2'b01: begin sram_cen = 4'b1101; sram_gwen = 4'b1101; end
+                2'b10: begin sram_cen = 4'b1011; sram_gwen = 4'b1011; end
+                2'b11: begin sram_cen = 4'b0111; sram_gwen = 4'b0111; end
             endcase
         end else if (execute_mode) begin
             sram_addr = pc[ADDRw - 1:2];
 
             if (state != HALT) begin
+                sram_cen  = 4'h0;
+                sram_gwen = 4'hF;
+
                 if (state == MEM_ACCESS || (state == WRITEBACK && wb_mem_re) || state == LOAD_WB) begin
                     sram_addr = wb_mem_addr;
                 end else if (state == WRITEBACK && |wb_mem_we) begin
-                    sram_addr  = wb_mem_addr;
-                    sram_we_lo = wb_mem_we[1:0];
-                    sram_we_hi = wb_mem_we[3:2];
-                    sram_d_lo  = {(wb_mem_we == 4'b0010) ? rs2_dat[7:0] : rs2_dat[15:8],
-                                  rs2_dat[7:0]};
-                    sram_d_hi  = {(wb_mem_we == 4'b1111) ? rs2_dat[31:24] :
-                                  (wb_mem_we == 4'b1100) ? rs2_dat[15:8]  : rs2_dat[7:0],
-                                  (wb_mem_we == 4'b1111) ? rs2_dat[23:16] : rs2_dat[7:0]};
+                    sram_gwen = ~wb_mem_we;
+                    sram_addr = wb_mem_addr;
+                    sram_d0   = rs2_dat[7:0];
+                    sram_d1   = (wb_mem_we == 4'b0010) ? rs2_dat[7:0] : rs2_dat[15:8];
+                    sram_d2   = (wb_mem_we == 4'b1111) ? rs2_dat[23:16] : rs2_dat[7:0];
+                    sram_d3   = (wb_mem_we == 4'b1111) ? rs2_dat[31:24] :
+                                (wb_mem_we == 4'b1100) ? rs2_dat[15:8]  : rs2_dat[7:0];
                 end
+            end
+        end
+    end
             end
         end
     end
@@ -612,7 +667,7 @@ module tt_um_pw32i (
         end
     end
 
-    assign uo_out  = sram_q_lo[7:0];
+    assign uo_out  = sram_q0;
     assign uio_out = 8'b00000000;
     assign uio_oe  = 8'b00000000;
 
