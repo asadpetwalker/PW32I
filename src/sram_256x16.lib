@@ -11,10 +11,11 @@ library (SP6TRBlock_256x16_lib) {
   nom_temperature : 25.0;
   nom_voltage : 3.3;
 
-  slew_lower_threshold_pct_rise : 30.0;
-  slew_upper_threshold_pct_rise : 70.0;
-  slew_lower_threshold_pct_fall : 30.0;
-  slew_upper_threshold_pct_fall : 70.0;
+  slew_lower_threshold_pct_rise : 10.0;
+  slew_upper_threshold_pct_rise : 90.0;
+  slew_lower_threshold_pct_fall : 10.0;
+  slew_upper_threshold_pct_fall : 90.0;
+  slew_derate_from_library : 1.0;
   input_threshold_pct_rise : 50.0;
   input_threshold_pct_fall : 50.0;
   output_threshold_pct_rise : 50.0;

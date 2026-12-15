@@ -1,3 +1,4 @@
+/* verilator lint_off UNUSEDPARAM */
 `ifndef DEFINESvh
 `define DEFINESvh
 
@@ -133,3 +134,4 @@ localparam ECALL_F12   = 12'h000;
 localparam EBREAK_F12  = 12'h001;
 
 `endif
+/* verilator lint_on UNUSEDPARAM */
